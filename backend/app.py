@@ -1,14 +1,18 @@
-from flask import Flask
+from flask import Flask,request
+from flask_cors import CORS
+import jwt
 from flask_bootstrap import Bootstrap
 from flask_login import UserMixin, login_user, LoginManager, current_user, logout_user, login_required
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.orm import relationship, DeclarativeBase, Mapped, mapped_column
-from datetime import datetime, time
+from datetime import datetime, time, timedelta,timezone
 from sqlalchemy import Integer, String, Text, ForeignKey, DateTime, Time, func, and_
-from werkzeug.security import generate_password_hash
+from werkzeug.security import generate_password_hash,check_password_hash
+from functools import wraps
 
 
 app=Flask(__name__)
+CORS(app, supports_credentials=True)
 app.config['SECRET_KEY'] = 'Anushka_IITM'
 bootstrap=Bootstrap(app)
 
@@ -119,5 +123,82 @@ with app.app_context():
         db.session.add(admin)
         db.session.commit()
         print("Admin account created.")
+
+
+#Flask API Routes
+
+@app.route('/flaskapi/login',methods=['POST'])
+def flaskapi_login():
+    data=request.get_json()
+    username=data.get('username')
+    password=data.get('password')
+
+    result=db.session.execute(db.select(User).where(User.Username==username))
+    result=result.scalar()
+    if(result):
+        
+
+        logged_user=result
+        if check_password_hash(logged_user.Password,password):
+            token=jwt.encode({"user_id": logged_user.id,"exp": datetime.now(timezone.utc) + timedelta(hours=1) + timedelta(hours=1)}, app.config["SECRET_KEY"], algorithm="HS256")
+            return {"token": token, "role": "admin" if logged_user.Username=="admin@gmail.com" else "user"}, 200
+        else:
+            return {"message": "Incorrect password!! Please try again!!"}, 401
+        
+            
+    else:
+        return {"message": "This username does not exists!! Register instead"}, 401
+
+
+@app.route('/flaskapi/register',methods=['POST'])
+def flaskapi_register():
+    data=request.get_json()
+    username=data.get('username')
+    password=data.get('password')
+    full_name=data.get("fullName")
+    qualification=data.get("qualification")
+    dob=data.get("dob")
+
+
+    result=db.session.execute(db.select(User).where(User.Username==username))
+    
+    if(result.scalar()):
+         return {"message": "You have already registered with that email, login instead!"}, 409
+       
+       
+        
+    else:
+       
+        hashed_password = generate_password_hash(password, "pbkdf2:sha256", 10)
+        new_user = User(Username=username,Password=hashed_password, FullName=full_name,Qualification=qualification,DOB=datetime.strptime(dob, "%Y-%m-%d"))
+        db.session.add(new_user)
+        db.session.commit()
+
+        return {"message": "Registration successful, Please Login"}, 200
+
+
+
+    
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 if __name__=="__main__":
     app.run(debug=True)
