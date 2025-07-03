@@ -1,4 +1,4 @@
-from flask import Flask,request
+from flask import Flask,request,jsonify
 from flask_cors import CORS
 import jwt
 from flask_bootstrap import Bootstrap
@@ -15,6 +15,8 @@ app=Flask(__name__)
 CORS(app, supports_credentials=True)
 app.config['SECRET_KEY'] = 'Anushka_IITM'
 bootstrap=Bootstrap(app)
+login_manager=LoginManager()
+login_manager.init_app(app)
 
 #Creating database
 class Base(DeclarativeBase):
@@ -48,7 +50,7 @@ class Subject(db.Model):
     user_id:Mapped[int]=mapped_column(ForeignKey("users.id"),nullable=True)
 
     #Relationships
-    chapters: Mapped[list["Chapter"]] = relationship("Chapter", back_populates="subject")
+    chapters: Mapped[list["Chapter"]] = relationship("Chapter", back_populates="subject",cascade="all, delete")
     user:Mapped["User"]=relationship("User",back_populates="subjects")
 
 #3) Chapter
@@ -61,7 +63,7 @@ class Chapter(db.Model):
 
     #Relationships
     subject: Mapped["Subject"] = relationship("Subject", back_populates="chapters")
-    quizzes: Mapped[list["Quiz"]] = relationship("Quiz", back_populates="chapter")
+    quizzes: Mapped[list["Quiz"]] = relationship("Quiz", back_populates="chapter",cascade="all, delete")
 
 
 #4) Quiz
@@ -77,7 +79,7 @@ class Quiz(db.Model):
 
     # Relationships
     chapter: Mapped["Chapter"] = relationship("Chapter", back_populates="quizzes")
-    questions: Mapped[list["Questions"]]=relationship("Questions",back_populates="quiz")
+    questions: Mapped[list["Questions"]]=relationship("Questions",back_populates="quiz",cascade="all, delete")
     score:Mapped["Scores"]=relationship("Scores",back_populates="quiz")
     user:Mapped["User"]=relationship("User",back_populates="quizzes")
 
@@ -125,7 +127,233 @@ with app.app_context():
         print("Admin account created.")
 
 
+
+def token_required(f):
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        token = request.headers.get("Authorization", "").replace("Bearer ", "")
+        if not token:
+            return {"message": "Token missing"}, 403
+        try:
+            data = jwt.decode(token, app.config["SECRET_KEY"], algorithms=["HS256"])
+            current_user = User.query.get(data["user_id"])
+        except:
+            return {"message": "Token invalid or expired"}, 401
+        return f(current_user, *args, **kwargs)
+    return decorated
 #Flask API Routes
+
+#1)subjects
+
+@app.route('/flaskapi/get-subjects-chapters',methods=['GET'])
+@token_required
+def flaskapi_getsubjects_chapters(current_user):
+    if current_user.Username != "admin@gmail.com":
+        return {"message": "Unauthorized"}, 403
+    subjects = list(db.session.execute(db.select(Subject)).scalars())
+    result=[]
+    for i in subjects:
+        chapters=list(db.session.execute(db.select(Chapter).where(Chapter.subject_id==i.id)).scalars())
+        chps=[{"id": x.id,"name": x.Name,"description": x.Description} for x in chapters]
+        result.append({"id":i.id,"name":i.Name,"description": i.Description,"chapters":chps})
+
+    return result,200
+
+@app.route('/flaskapi/add-subject',methods=['POST'])
+@token_required
+def flaskapi_addsubject(current_user):
+    if current_user.Username != "admin@gmail.com":
+        return {"message": "Unauthorized"}, 403
+    data=request.get_json()
+    name=data.get('name')
+    description=data.get('description')
+    new_subject=Subject(Name=name,Description=description)
+    db.session.add(new_subject)
+    db.session.commit()
+    return {'message':"Subject created successfully"},201
+
+
+@app.route('/flaskapi/delete-subject/<int:subject_id>',methods=['DELETE'])
+@token_required
+def flaskapi_deletesubject(current_user,subject_id):
+    if current_user.Username != "admin@gmail.com":
+        return {"message": "Unauthorized"}, 403
+    subject=db.session.execute(db.select(Subject).where(Subject.id==subject_id)).scalar()
+    db.session.delete(subject)
+    db.session.commit()
+    
+    
+    return {'message':"Subject deleted"},200
+
+#2)chapters
+@app.route('/flaskapi/add-chapter/<int:subject_id>',methods=['POST'])
+@token_required
+def flaskapi_addchapter(current_user,subject_id):
+    if current_user.Username != "admin@gmail.com":
+        return {"message": "Unauthorized"}, 403
+    data=request.get_json()
+    name=data.get('name')
+    description=data.get('description')
+    new_chapter=Chapter(Name=name,Description=description,subject_id=subject_id)
+    db.session.add(new_chapter)
+    db.session.commit()
+    return {'message':"Chapter created successfully"},201
+
+@app.route('/flaskapi/edit-chapter/<int:chapter_id>',methods=['PUT'])
+@token_required
+def flaskapi_editchapter(current_user,chapter_id):
+    if current_user.Username != "admin@gmail.com":
+        return {"message": "Unauthorized"}, 403
+    data=request.get_json()
+    name=data.get('name')
+    description=data.get('description')
+    chapter=db.session.execute(db.select(Chapter).where(Chapter.id==chapter_id)).scalar()
+    old_name=chapter.Name
+    old_description=chapter.Description
+    chapter.Name=old_name if name == "" else name
+    chapter.Description = old_description if description == "" else description
+    db.session.commit()
+    
+    
+    return {'message':"Chapter updated"},200
+
+@app.route('/flaskapi/delete-chapter/<int:chapter_id>',methods=['DELETE'])
+@token_required
+def flaskapi_deletechapter(current_user,chapter_id):
+    if current_user.Username != "admin@gmail.com":
+        return {"message": "Unauthorized"}, 403
+    chapter=db.session.execute(db.select(Chapter).where(Chapter.id==chapter_id)).scalar()
+    db.session.delete(chapter)
+    db.session.commit()
+    return {'message':"Chapter deleted"},200
+
+#3)Quizzes
+@app.route('/flaskapi/get-quizzes-questions',methods=['GET'])
+@token_required
+def flaskapi_getquizzes_questions(current_user):
+    if current_user.Username != "admin@gmail.com":
+        return {"message": "Unauthorized"}, 403
+    quizzes = list(db.session.execute(db.select(Quiz)).scalars())
+    result=[]
+    for i in quizzes:
+        questions=list(db.session.execute(db.select(Questions).where(Questions.quiz_id==i.id)).scalars())
+        ques=[{"id": x.id,"question_statement": x.Question_Statement,"option1": x.Option1,"option2": x.Option2,"option3": x.Option3,"option4": x.Option4,"correct_option": x.Correct_Option} for x in questions]
+        result.append({"id":i.id,"title":i.Title,"date_of_quiz": i.Date_Of_Quiz.strftime("%Y-%m-%d"),"time_duration": i.Time_Duration.strftime("%H:%M"),"remarks": i.Remarks,"questions":ques})
+
+    return jsonify(result),200
+
+@app.route('/flaskapi/add-quiz',methods=['POST'])
+@token_required
+def flaskapi_addquiz(current_user):
+    if current_user.Username != "admin@gmail.com":
+        return {"message": "Unauthorized"}, 403
+    data=request.get_json()
+    title=data.get('title')
+    date_of_quiz=datetime.strptime(data.get("date_of_quiz"), "%Y-%m-%d")
+    time_duration=datetime.strptime(data.get("time_duration"), "%H:%M").time()
+    remarks=data.get('remarks')
+    chapter_id=data.get('chapter_id')
+    new_quiz=Quiz(Title=title,Date_Of_Quiz=date_of_quiz,Time_Duration=time_duration,Remarks=remarks,chapter_id=chapter_id)
+    db.session.add(new_quiz)
+    db.session.commit()
+    return {'message':"Quiz created successfully"},201
+
+@app.route('/flaskapi/delete-quiz/<int:quiz_id>',methods=['DELETE'])
+@token_required
+def flaskapi_deletequiz(current_user,quiz_id):
+    if current_user.Username != "admin@gmail.com":
+        return {"message": "Unauthorized"}, 403
+    quiz=db.session.execute(db.select(Quiz).where(Quiz.id==quiz_id)).scalar()
+    db.session.delete(quiz)
+    db.session.commit()
+    
+    
+    return {'message':"Quiz deleted"},200
+
+#4)Questions
+
+@app.route('/flaskapi/add-question/<int:quiz_id>',methods=['POST'])
+@token_required
+def flaskapi_addquestion(current_user,quiz_id):
+    if current_user.Username != "admin@gmail.com":
+        return {"message": "Unauthorized"}, 403
+    data=request.get_json()
+    question_statement=data.get('question_statement')
+    option1=data.get('option1')
+    option2=data.get('option2')
+    option3=data.get('option3')
+    option4=data.get('option4')
+    correct_option=data.get('correct_option')
+    new_question=Questions(Question_Statement=question_statement,Option1=option1,Option2=option2,Option3=option3,Option4=option4,Correct_Option=correct_option,quiz_id=quiz_id)   
+    db.session.add(new_question)
+    db.session.commit()
+    return {'message':"Question created successfully"},201
+
+@app.route('/flaskapi/edit-question/<int:question_id>',methods=['PUT'])
+@token_required
+def flaskapi_editquestion(current_user,question_id):
+    if current_user.Username != "admin@gmail.com":
+        return {"message": "Unauthorized"}, 403
+    data=request.get_json()
+    question_statement=data.get('question_statement')
+    option1=data.get('option1')
+    option2=data.get('option2')
+    option3=data.get('option3')
+    option4=data.get('option4')
+    correct_option=data.get('correct_option')
+    question=db.session.execute(db.select(Questions).where(Questions.id==question_id)).scalar()
+    old_question_statement=question.Question_Statement
+    old_option1=question.Option1
+    old_option2=question.Option2
+    old_option3=question.Option3
+    old_option4 = question.Option4
+    old_correct_option = question.Correct_Option
+    question.Question_Statement=old_question_statement if question_statement == "" else question_statement
+    question.Option1 = old_option1 if option1 == "" else option1
+    question.Option2 = old_option2 if option2 == "" else option2
+    question.Option3 = old_option3 if option3 == "" else option3
+    question.Option4 = old_option4 if option4 == "" else option4
+    question.Option4 = old_correct_option if correct_option == 0 else correct_option
+    db.session.commit()
+    return {'message':"Question updated"},200
+
+@app.route('/flaskapi/delete-question/<int:question_id>',methods=['DELETE'])
+@token_required
+def flaskapi_deletequestion(current_user,question_id):
+    if current_user.Username != "admin@gmail.com":
+        return {"message": "Unauthorized"}, 403
+    question=db.session.execute(db.select(Questions).where(Questions.id==question_id)).scalar()
+    db.session.delete(question)
+    db.session.commit()
+    return {'message':"Question deleted"},200
+
+#5)Users
+@app.route('/flaskapi/get-users',methods=['GET'])
+@token_required
+def flaskapi_getusers(current_user):
+    if current_user.Username != "admin@gmail.com":
+        return {"message": "Unauthorized"}, 403
+    users=db.session.execute(db.select(User)).scalars()
+    result=[]
+    for i in users:
+        if(i.id!=1):
+
+           result.append({"id":i.id,"username":i.Username,"full_name": i.FullName,"qualification":i.Qualification,"dob":i.DOB.strftime("%Y-%m-%d")})
+
+    return jsonify(result),200
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 @app.route('/flaskapi/login',methods=['POST'])
 def flaskapi_login():
