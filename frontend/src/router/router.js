@@ -13,6 +13,7 @@ import EditQuestion from '@/components/EditQuestion.vue'
 import AdminQuiz from '@/components/AdminQuiz.vue'
 import UsersList from '@/components/UsersList.vue'
 import AdminSummary from '@/components/AdminSummary.vue'
+import StartQuiz from '@/components/StartQuiz.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -37,6 +38,7 @@ const router = createRouter({
     {path:'/admin/quiz/edit-question/:questionId',name:'edit-question',component:EditQuestion,meta:{requiresAuth: true,role: 'admin'}},
 
     {path:'/user',component:UserDashboard,name:'user',meta:{requiresAuth: true, role: 'user'}},
+    {path:'/user/attempt-quiz/:quizId',component:StartQuiz,name:'user-attempt-quiz',meta:{requiresAuth: true, role: 'user'}},
     
 
   ]

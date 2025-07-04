@@ -238,7 +238,7 @@ def flaskapi_getquizzes_questions(current_user):
     for i in quizzes:
         questions=list(db.session.execute(db.select(Questions).where(Questions.quiz_id==i.id)).scalars())
         ques=[{"id": x.id,"question_statement": x.Question_Statement,"option1": x.Option1,"option2": x.Option2,"option3": x.Option3,"option4": x.Option4,"correct_option": x.Correct_Option} for x in questions]
-        result.append({"id":i.id,"title":i.Title,"date_of_quiz": i.Date_Of_Quiz.strftime("%Y-%m-%d"),"time_duration": i.Time_Duration.strftime("%H:%M"),"remarks": i.Remarks,"questions":ques})
+        result.append({"id":i.id,"title":i.Title,"date_of_quiz": i.Date_Of_Quiz.strftime("%Y-%m-%d"),"time_duration": i.Time_Duration.strftime("%H:%M"),"remarks": i.Remarks,"questions":ques,"chapter_id":i.chapter_id})
 
     return jsonify(result),200
 
@@ -341,6 +341,108 @@ def flaskapi_getusers(current_user):
            result.append({"id":i.id,"username":i.Username,"full_name": i.FullName,"qualification":i.Qualification,"dob":i.DOB.strftime("%Y-%m-%d")})
 
     return jsonify(result),200
+
+#6)Users
+
+@app.route('/flaskapi/get-subjects',methods=['GET'])
+@token_required
+def flaskapi_getsubjects(current_user):
+    
+    subjects = list(db.session.execute(db.select(Subject)).scalars())
+    result=[]
+    for i in subjects:
+        
+        result.append({"id":i.id,"name":i.Name,"description": i.Description})
+
+    return result,200
+
+@app.route('/flaskapi/choose-subject/<int:subject_id>',methods=['GET'])
+@token_required
+def flaskapi_choosesubject(current_user,subject_id):
+    
+    chapters = list(db.session.execute(db.select(Chapter).where(Chapter.subject_id == subject_id)).scalars())
+    result=[]
+    for i in chapters:
+        
+        result.append({"id":i.id,"name":i.Name,"description": i.Description})
+
+    return result,200
+
+@app.route('/flaskapi/choose-chapter/<int:chapter_id>',methods=['GET'])
+@token_required
+def flaskapi_choosechapter(current_user,chapter_id):
+    questions=[]
+    attempted_quizzes=list(db.session.execute(db.select(Scores).where(Scores.user_id==current_user.id)).scalars())
+    attempted_quizzes_id=[]
+    for i in attempted_quizzes:
+
+        attempted_quizzes_id.append(i.quiz_id)
+    quizzes = list(db.session.execute(db.select(Quiz).where(and_(Quiz.chapter_id == chapter_id, Quiz.Date_Of_Quiz >= func.current_date()))).scalars())
+    quizzes = [q for q in quizzes if q.id not in attempted_quizzes_id]
+    result=[]
+    for i in quizzes:
+        
+        result.append({"id": i.id,"title": i.Title,"date_of_quiz": i.Date_Of_Quiz.strftime("%Y-%m-%d"),"time_duration": i.Time_Duration.strftime("%H:%M")})
+    
+    for i in quizzes:
+        ques=list(db.session.execute(db.select(Questions).where(Questions.quiz_id==i.id)).scalars())
+        questions.append(len(ques))
+    return jsonify({"quizzes":result,"no_of_questions":questions}),200
+
+@app.route("/flaskapi/get-questions/<int:quiz_id>", methods=["GET"])
+@token_required
+def flaskapi_getquestions(current_user,quiz_id):
+    chosen_quiz = db.session.execute(db.select(Quiz).where(Quiz.id == quiz_id)).scalar()
+    if chosen_quiz.Date_Of_Quiz.date() == datetime.now().date():
+
+        questions = list(db.session.execute(db.select(Questions).where(Questions.quiz_id==quiz_id)).scalars())
+        result=[]
+        for i in questions:
+            result.append({"id": i.id,"question_statement": i.Question_Statement,"option1": i.Option1,"option2": i.Option2,"option3": i.Option3,"option4": i.Option4})
+        return result, 200
+    else:
+        return {"message": "You can only attempt the quiz on the scheduled date."}, 403
+
+@app.route("/flaskapi/submit-quiz/<int:quiz_id>",methods=["POST"])
+@token_required
+def flaskapi_submit_quiz(current_user,quiz_id):
+    submit_time=datetime.now().time()
+    data=request.get_json()
+    answers=data.get("answers",[])
+    
+
+    total_score = sum(1 for i in answers if i.get("correct")==True)
+    new_score = Scores(Time_Stamp_Of_Attempt=submit_time,Total_Scored=total_score,quiz_id=quiz_id, user_id=current_user.id)
+    db.session.add(new_score)
+    db.session.commit()
+
+    return jsonify({"message": "Score submitted successfully","total_score": total_score}), 201
+
+@app.route('/flaskapi/check-answer',methods=["POST"])
+@token_required
+def flaskapi_checkanswer(current_user):
+    data = request.get_json()
+    question_id=data.get("question_id")
+    selected_option=data.get("selected_option")
+
+    question =db.session.execute(db.select(Questions).where(Questions.id==question_id)).scalar()
+
+    is_correct = question.Correct_Option == selected_option
+    return {"correct": is_correct}, 200
+
+@app.route('/flaskapi/get-quiz/<int:quiz_id>',methods=['GET'])
+@token_required
+def flaskapi_getquiz(current_user,quiz_id):
+    
+    quiz = db.session.execute(db.select(Quiz).where(Quiz.id == quiz_id)).scalar()
+    
+    result=[{"id": quiz.id,"title": quiz.Title,"date_of_quiz": quiz.Date_Of_Quiz.strftime("%Y-%m-%d"),"time_duration": quiz.Time_Duration.strftime("%H:%M")}]
+
+    return jsonify(result),200
+
+
+
+
 
 
 

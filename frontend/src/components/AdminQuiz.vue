@@ -9,7 +9,7 @@
 
      <router-link :to="{name:'add-quiz'}"><button style="margin:20px" class="btn btn-dark"> Quiz +</button></router-link>
      <div v-for="quiz in quizzes" :key="quiz.title">
-        <h1 class="text-uppercase" style="text-align:center ">{{quiz.title}}</h1>
+        <h1 class="text-uppercase" style="text-align:center ">{{quiz.title}} Chapter Number: {{ quiz.chapter_id }}</h1>
          <button @click="deleteQuiz(quiz.id)" class="custom-button btn btn-outline-danger" >Delete</button>
     <table class="table table-light">
 
