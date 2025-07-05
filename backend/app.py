@@ -370,6 +370,7 @@ def flaskapi_choosesubject(current_user,subject_id):
 
 @app.route('/flaskapi/choose-chapter/<int:chapter_id>',methods=['GET'])
 @token_required
+#This API ensures that the user can attempt a quiz only once and only upcomming quizzes are shown to the user
 def flaskapi_choosechapter(current_user,chapter_id):
     questions=[]
     attempted_quizzes=list(db.session.execute(db.select(Scores).where(Scores.user_id==current_user.id)).scalars())
