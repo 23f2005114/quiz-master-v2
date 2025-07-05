@@ -10,9 +10,9 @@
             <p class="question">{{ currentQuestion.question_statement }}</p>
 
             <div>
-                <div v-for="(opt, index) in options" :key="index">
+                <div v-for="(option, index) in options" :key="index">
                     <input type="radio" :value="index + 1" v-model="selectedOption" />
-                    {{ opt }}
+                    {{ index+1+") "+option }}
                 </div>
                 <div v-if="feedback !== null">
                     <p :class="feedback ? 'text-success' : 'text-danger'">
@@ -112,7 +112,7 @@ export default {
                 this.timer--;
                 if (this.timer <= 0) {
                     clearInterval(this.interval);
-                    //his.submitQuiz();
+                    
                 }
             }, 1000);
         },
@@ -160,7 +160,9 @@ export default {
                 await response.json();
                 if (response.ok) {
 
-                    alert('Submission Successfull!!')
+                    this.$root.dialogBox("Submission Successfull! Click OK to view scores");
+                   
+                    this.$router.push('/user/scores')
 
                 }
 

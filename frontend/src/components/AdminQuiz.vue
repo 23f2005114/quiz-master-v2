@@ -81,7 +81,7 @@ export default{
           }).then(async (response)=>{
             const data=await response.json()
             if(response.ok){
-                alert(data.message)
+                 this.$root.dialogBox(data.message);
             }
           }).catch(error=>{
             console.log(error)
@@ -96,7 +96,7 @@ export default{
           }).then(async (response)=>{
             const data=await response.json()
             if(response.ok){
-                alert(data.message)
+                this.$root.dialogBox(data.message);
             }
           }).catch(error=>{
             console.log(error)

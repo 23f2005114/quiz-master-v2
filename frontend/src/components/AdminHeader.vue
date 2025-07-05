@@ -1,6 +1,6 @@
 <template>
     <div>
-        <h1 font-weight="700">QUIZ MASTER</h1>
+        
     <nav class="navbar navbar-expand-lg navbar-light bg-light">
   <div class="container-fluid">
     <router-link :to="{name:'home'}"><button class="btn btn-dark" >Quiz Master</button></router-link>

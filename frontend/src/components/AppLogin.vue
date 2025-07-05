@@ -41,11 +41,12 @@ export default{
                 if(response.ok){
                    localStorage.setItem("token",data.token);
                    localStorage.setItem("role",data.role);
+                   this.$root.dialogBox(data.message);
                    this.$router.push(data.role==="admin" ? "/admin" : "/user");
                 }
                 else{
                     this.message=data.message;
-                    alert(data.message);
+                    this.$root.dialogBox(data.message);
                 }
             })
             .catch(error=>{

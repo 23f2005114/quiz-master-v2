@@ -40,13 +40,13 @@ export default{
                 const data=await response.json();
                 if(response.ok){
                   
-                    alert(data.message);
+                     this.$root.dialogBox(data.message);
                    this.$router.push("/admin");
                    
                 }
                 else{
                     this.message=data.message;
-                    alert(data.message);
+                     this.$root.dialogBox(data.message);
                 }
             })
             .catch(error=>{

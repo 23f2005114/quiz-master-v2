@@ -57,7 +57,7 @@ export default{
                 this.isLoading=false;
                 const data=await response.json();
                 if(response.ok){
-                   
+                   this.$root.dialogBox(data.message);
                    this.$router.push('/login');
                 }
                 else{

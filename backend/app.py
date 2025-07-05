@@ -5,7 +5,7 @@ from flask_bootstrap import Bootstrap
 from flask_login import UserMixin, login_user, LoginManager, current_user, logout_user, login_required
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.orm import relationship, DeclarativeBase, Mapped, mapped_column
-from datetime import datetime, time, timedelta,timezone
+from datetime import datetime, time, timedelta,timezone,date
 from sqlalchemy import Integer, String, Text, ForeignKey, DateTime, Time, func, and_
 from werkzeug.security import generate_password_hash,check_password_hash
 from functools import wraps
@@ -102,7 +102,7 @@ class Questions(db.Model):
 class Scores(db.Model):
     __tablename__ = "scores"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    Time_Stamp_Of_Attempt: Mapped[time] = mapped_column(Time, nullable=False)
+    Time_Stamp_Of_Attempt: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     Total_Scored: Mapped[int] = mapped_column(Integer,nullable=False)
     quiz_id:Mapped[int]=mapped_column(ForeignKey("quizzes.id"))
     user_id:Mapped[int]=mapped_column(ForeignKey("users.id"))
@@ -377,7 +377,7 @@ def flaskapi_choosechapter(current_user,chapter_id):
     for i in attempted_quizzes:
 
         attempted_quizzes_id.append(i.quiz_id)
-    quizzes = list(db.session.execute(db.select(Quiz).where(and_(Quiz.chapter_id == chapter_id, Quiz.Date_Of_Quiz >= func.current_date()))).scalars())
+    quizzes = list(db.session.execute(db.select(Quiz).where(and_(Quiz.chapter_id == chapter_id, Quiz.Date_Of_Quiz >= datetime.combine(date.today(), datetime.min.time())))).scalars())
     quizzes = [q for q in quizzes if q.id not in attempted_quizzes_id]
     result=[]
     for i in quizzes:
@@ -406,7 +406,7 @@ def flaskapi_getquestions(current_user,quiz_id):
 @app.route("/flaskapi/submit-quiz/<int:quiz_id>",methods=["POST"])
 @token_required
 def flaskapi_submit_quiz(current_user,quiz_id):
-    submit_time=datetime.now().time()
+    submit_time=datetime.now()
     data=request.get_json()
     answers=data.get("answers",[])
     
@@ -441,6 +441,43 @@ def flaskapi_getquiz(current_user,quiz_id):
     return jsonify(result),200
 
 
+@app.route('/flaskapi/get-scores',methods=['GET'])
+@token_required
+def flaskapi_getscores(current_user):
+    scores=list(db.session.execute(db.select(Scores).where(Scores.user_id==current_user.id).order_by(Scores.Time_Stamp_Of_Attempt.desc())).scalars())
+
+    result=[]
+    for i in scores:
+        quiz=db.session.execute(db.select(Quiz).where(Quiz.id==i.quiz_id)).scalar()
+        
+        questions=len(list(db.session.execute(db.select(Questions).where(Questions.quiz_id==i.quiz_id)).scalars()))
+        
+        result.append({"id": i.id,"quiz_id":i.quiz_id,"title": quiz.Title,"date_of_quiz": quiz.Date_Of_Quiz.strftime("%Y-%m-%d"),"total_score":i.Total_Scored,"out_of":questions})
+
+    return jsonify(result),200
+
+@app.route('/flaskapi/get-review/<int:quiz_id>',methods=['GET'])
+@token_required
+def flaskapi_getreview(current_user,quiz_id):
+    quiz=db.session.execute(db.select(Quiz).where(Quiz.id==quiz_id)).scalar()
+    score=db.session.execute(db.select(Scores).where(and_(Scores.user_id == current_user.id, Scores.quiz_id == quiz_id))).scalar()
+    questions = list(db.session.execute(db.select(Questions).where(Questions.quiz_id == quiz_id)).scalars())
+    count=len(questions)
+    result=[]
+    for i in questions:
+        result.append({"question_statement": i.Question_Statement,"options": [i.Option1, i.Option2, i.Option3, i.Option4],"correct_option": i.Correct_Option,})
+
+
+    return jsonify({"title": quiz.Title,"attempted_on": score.Time_Stamp_Of_Attempt.strftime("%Y:%m:%d"),"submit_time": score.Time_Stamp_Of_Attempt.strftime("%H:%M:%S"),"total_score": score.Total_Scored,"questions": result,"out_of":count}),200
+
+
+@app.route('/flaskapi/get-name',methods=['GET'])
+@token_required
+def flaskapi_getname(current_user):
+    return {"name":current_user.FullName},200
+
+
+
 
 
 
@@ -471,7 +508,7 @@ def flaskapi_login():
         logged_user=result
         if check_password_hash(logged_user.Password,password):
             token=jwt.encode({"user_id": logged_user.id,"exp": datetime.now(timezone.utc) + timedelta(hours=1) + timedelta(hours=1)}, app.config["SECRET_KEY"], algorithm="HS256")
-            return {"token": token, "role": "admin" if logged_user.Username=="admin@gmail.com" else "user"}, 200
+            return {"token": token, "role": "admin" if logged_user.Username=="admin@gmail.com" else "user","message":"Login Successfull"}, 200
         else:
             return {"message": "Incorrect password!! Please try again!!"}, 401
         

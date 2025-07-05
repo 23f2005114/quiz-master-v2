@@ -1,9 +1,6 @@
 <template>
     <div>
-        <h1>
-            User Dashboard
-
-        </h1>
+        <UserHeader/>
 
         <h1 style="text-align:center">{{ heading }}</h1>
         <div v-if='subjects.length > 0'>
@@ -70,8 +67,13 @@
                             <td>{{ quiz.date_of_quiz }}</td>
                             <td>{{ quiz.time_duration }}</td>
                             <td>
-                                <router-link :to="{name:'user-attempt-quiz',params:{quizId:quiz.id}}"><button :class="isToday(quiz.date_of_quiz) ? 'btn btn-success' : 'btn btn-secondary'"
-                                        :disabled="!isToday(quiz.date_of_quiz)">Start Quiz </button></router-link>
+                                <router-link v-if="isToday(quiz.date_of_quiz)" :to="{ name: 'user-attempt-quiz', params: { quizId: quiz.id } }">
+                                    <button class="btn btn-success">Start Quiz</button>
+                                </router-link>
+
+                                <button v-else class="btn btn-secondary" disabled>
+                                    Start Quiz
+                                </button>
                             </td>
                         </tr>
 
@@ -99,8 +101,10 @@
 </template>
 
 <script>
-export default {
+import UserHeader from './UserHeader.vue';
 
+export default {
+   components:{UserHeader},
     data() {
         return {
             current:'subjects',
@@ -187,9 +191,14 @@ export default {
             })
         },
         isToday(dateString) {
-            const today = new Date().toISOString().slice(0, 10);
-            return dateString === today;
-        },
+            const quizDate = new Date(dateString);
+            const today = new Date();
+            return (
+                quizDate.getFullYear() === today.getFullYear() &&
+                quizDate.getMonth() === today.getMonth() &&
+                quizDate.getDate() === today.getDate()
+            );
+},
         logOut() {
             localStorage.removeItem("token");
             localStorage.removeItem("role");
@@ -218,7 +227,8 @@ export default {
     
     },
     created() {
-            this.getSubjects()
+            this.getSubjects();
+            
         }
 }
 
