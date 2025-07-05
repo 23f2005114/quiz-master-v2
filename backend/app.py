@@ -477,6 +477,51 @@ def flaskapi_getreview(current_user,quiz_id):
 def flaskapi_getname(current_user):
     return {"name":current_user.FullName},200
 
+@app.route('/flaskapi/search',methods=['GET'])
+@token_required
+def flaskapi_search(current_user):
+    query=request.args.get('query', '').strip().lower()
+    type=request.args.get('type', '')
+    if not query:
+        return {"message":"Please enter a search term."},400
+
+
+    if type=="subjects":
+        results=db.session.execute(db.select(Subject).where(func.lower(Subject.Name)==query)).scalar()
+        if(results):
+
+           return {"id":results.id,"name":results.Name,"description":results.Description},200
+        else:
+            return {"message":"No Results Found!"},404
+        
+    elif type=="quizzes":
+        results = db.session.execute(db.select(Quiz).where(func.lower(Quiz.Title)==query)).scalar()
+        if(results):
+
+           return {"id":results.id,"title": results.Title,"date_of_quiz": results.Date_Of_Quiz.strftime("%Y-%m-%d")}
+        else:
+           return {"message":"No Results Found!"},404
+        
+    elif type=="users":
+        results = db.session.execute(db.select(User).where(func.lower(User.FullName)==query)).scalar()
+        if(results):
+
+           return {"id":results.id,"username": results.Username,"full_name": results.FullName,"qualification":results.Qualification,"dob":results.DOB.strftime("%Y-%m-%d")}
+        else:
+            return {"message":"No Results Found!"},404
+    elif type=="questions":
+        
+        results = db.session.execute(db.select(Questions).where(func.lower(Questions.Question_Statement)==query)).scalar()
+        if(results):
+
+            return {"id":results.id,"question_statement": results.Question_Statement,"option1": results.Option1,"option2": results.Option2,"option3": results.Option3,"option4": results.Option4,"correct_option": results.Correct_Option}
+        else:
+            return {"message":"No Results Found!"},404
+    else:
+        return {"message":"Invalid Search Type"},404
+    
+
+
 
 
 

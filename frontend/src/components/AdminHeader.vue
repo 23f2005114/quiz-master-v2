@@ -19,15 +19,16 @@
 
       <h1 class="navbar-text fw-bold ms-3" style="font-size: 24px; margin-left: 50px; margin-right:10px ">Welcome, Admin</h1>
 
-      <form class="d-flex" >
-        <input class="form-control me-2" type="search" name="search-query" placeholder="Search" aria-label="Search">
-        <select class="form-select me-2" name="type">
+      <form class="d-flex" @submit.prevent="submitSearch">
+        <input size="23" class="form-control me-2" type="search" name="search-query" :placeholder=" placeholder" aria-label="Search" v-model="query">
+        <select class="form-select me-2" name="type" v-model="type" required >
+          <option value="" selected disabled hidden>Choose Type</option>
           <option value="users">Users</option>
           <option value="subjects">Subjects</option>
           <option value="quizzes">Quizzes</option>
           <option value="questions">Questions</option>
         </select>
-        <button class="btn btn-outline-success" type="submit">Search</button>
+        <button class="btn btn-outline-success">Search</button>
       </form>
     </div>
   </div>
@@ -37,12 +38,49 @@
 
 <script>
 export default{
+  data(){
+    return{
+    type:'',
+    query:'',
+    placeholder:''
+
+    }
+  },
     methods:{
         logOut(){
             localStorage.removeItem("token");
             localStorage.removeItem("role");
             this.$router.push("/");
+        },
+        submitSearch(){
+          this.$router.push(`/search/${this.type}/${this.query}`)
+        }
+    },
+    watch:{
+        type(){
+            if (this.type==='subjects'){
+                this.placeholder="Enter Subject Name"
+            }
+            if (this.type==='quizzes'){
+                this.placeholder="Enter Quiz Title"
+            }
+            if (this.type==='users'){
+                this.placeholder="Enter Name"
+            }
+            if (this.type==='questions'){
+                this.placeholder="Enter Question"
+            }
         }
     }
 }
 </script>
+
+<style>
+select {
+  color: #000000;
+}
+
+select::invalid {
+  color: #999999;
+}
+</style>

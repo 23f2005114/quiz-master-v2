@@ -16,6 +16,7 @@ import AdminSummary from '@/components/AdminSummary.vue'
 import StartQuiz from '@/components/StartQuiz.vue'
 import UserReview from '@/components/UserReview.vue'
 import UserScores from '@/components/UserScores.vue'
+import SearchResults from '@/components/SearchResults.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -24,6 +25,7 @@ const router = createRouter({
 
     {path:'/login',name:'login',component:AppLogin},
     {path:'/register',name:'register',component:AppRegister},
+    {path:'/search/:type/:query',name:'admin-search',component:SearchResults},
 
     {path:'/admin',component:AdminDashboard,name:'admin',meta:{requiresAuth: true,role: 'admin'}},
     {path:'/admin/add-subject',name:'add-subject',component:AddSubject,meta:{requiresAuth: true,role: 'admin'}},

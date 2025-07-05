@@ -25,14 +25,15 @@
             <h1 class="navbar-text text-light fw-bold ms-3" style="font-size: 20px;">Welcome, {{name}}</h1>
 
 
-            <form class="d-flex ms-3">
-                <input class="form-control me-2 bg-secondary text-light border-0" type="search" name="search-query"
-                placeholder="Search" aria-label="Search">
-                <select class="form-select bg-dark text-light border-secondary me-2" name="type">
+            <form class="d-flex ms-3" @submit.prevent="submitSearch">
+                <input size="23" class="form-control me-2 bg-secondary text-light border-0" type="search" name="search-query"
+                :placeholder="placeholder" aria-label="Search" v-model="query">
+                <select class="form-select bg-dark text-light border-secondary me-2" name="type" v-model="type" required>
+                <option value="" selected disabled hidden>Choose Type</option>
                 <option value="subjects">Subjects</option>
                 <option value="quizzes">Quizzes</option>
                 </select>
-                <button class="btn btn-success" type="submit">Search</button>
+                <button class="btn btn-success" >Search</button>
             </form>
             </div>
         </div>
@@ -44,7 +45,10 @@
 export default{
     data(){
         return{
-        name:''
+        name:'',
+        type:'',
+        query:'',
+        placeholder:'Search'
         }
     },
     methods:{
@@ -52,6 +56,9 @@ export default{
             localStorage.removeItem("token");
             localStorage.removeItem("role");
             this.$router.push("/");
+        },
+        submitSearch(){
+          this.$router.push(`/search/${this.type}/${this.query}`)
         }
     },
     created(){
@@ -67,6 +74,27 @@ export default{
              }).catch(error=>{
                 console.log(error)
              })
+    },
+    watch:{
+        type(){
+            if (this.type==='subjects'){
+                this.placeholder="Enter Subject Name"
+            }
+            if (this.type==='quizzes'){
+                this.placeholder="Enter Quiz Title"
+            }
+
+        }
     }
 }
 </script>
+
+<style>
+select {
+  color: #000000;
+}
+
+select::invalid {
+  color: #999999;
+}
+</style>
