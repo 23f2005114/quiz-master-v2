@@ -17,6 +17,7 @@ import StartQuiz from '@/components/StartQuiz.vue'
 import UserReview from '@/components/UserReview.vue'
 import UserScores from '@/components/UserScores.vue'
 import SearchResults from '@/components/SearchResults.vue'
+import AdminTasks from '@/components/AdminTasks.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -35,6 +36,8 @@ const router = createRouter({
     {path:'/admin/users',component:UsersList,name:'admin-users',meta:{requiresAuth: true,role: 'admin'}},
 
    {path:'/admin/summary',component:AdminSummary,name:'admin-summary',meta:{requiresAuth: true,role: 'admin'}},
+
+   {path:'/admin/tasks',component:AdminTasks,name:'admin-tasks',meta:{requiresAuth: true,role: 'admin'}},
 
     {path:'/admin/quiz',component:AdminQuiz,name:'admin-quiz',meta:{requiresAuth: true,role: 'admin'}},
     {path:'/admin/quiz/add-quiz',name:'add-quiz',component:AddQuiz,meta:{requiresAuth: true,role: 'admin'}},

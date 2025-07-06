@@ -13,6 +13,7 @@
         <li class="nav-item"><router-link :to="{name:'admin'}"><button class="nav-link active">Home</button></router-link></li>
         <li class="nav-item"><router-link :to="{name:'admin-quiz'}"><a class="nav-link">Quiz</a></router-link></li>
         <li class="nav-item"><router-link :to="{name:'admin-summary'}"><a class="nav-link">Summary</a></router-link></li>
+        <li class="nav-item"><router-link :to="{name:'admin-tasks'}"><a class="nav-link">Tasks</a></router-link></li>
         <li class="nav-item"><router-link :to="{name:'admin-users'}"><a class="nav-link">Users</a></router-link></li>
         <li class="nav-item"><a class="nav-link text-danger" @click="logOut">Logout</a></li>
       </ul>

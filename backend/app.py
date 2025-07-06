@@ -1,4 +1,4 @@
-from flask import Flask,request,jsonify
+from flask import Flask,request,jsonify,render_template
 from flask_cors import CORS
 import jwt
 from flask_bootstrap import Bootstrap
@@ -6,17 +6,40 @@ from flask_login import UserMixin, login_user, LoginManager, current_user, logou
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.orm import relationship, DeclarativeBase, Mapped, mapped_column
 from datetime import datetime, time, timedelta,timezone,date
-from sqlalchemy import Integer, String, Text, ForeignKey, DateTime, Time, func, and_
+from sqlalchemy import Integer, String, Text, ForeignKey, DateTime, Time, func, and_,Date
 from werkzeug.security import generate_password_hash,check_password_hash
 from functools import wraps
+from celery import Celery
+from celery.schedules import crontab
+from flask_mail import Mail, Message
 
 
 app=Flask(__name__)
 CORS(app, supports_credentials=True)
 app.config['SECRET_KEY'] = 'Anushka_IITM'
 bootstrap=Bootstrap(app)
-login_manager=LoginManager()
-login_manager.init_app(app)
+app.config['broker_url'] = 'redis://localhost:6379/0'
+app.config['result_backend'] = 'redis://localhost:6379/0'
+app.config['MAIL_SERVER'] = 'smtp.gmail.com'
+app.config['MAIL_PORT'] = 587
+app.config['MAIL_USE_TLS'] = True
+app.config['MAIL_USERNAME'] = 'quizmaster.app.noreply@gmail.com'
+app.config['MAIL_PASSWORD'] = 'qnyp jcxe fvbn dnvj'
+app.config['MAIL_DEFAULT_SENDER'] = ('Quiz Master Admin', 'quizmaster.app.noreply@gmail.com')
+
+celery = Celery(app.name, broker=app.config['broker_url'], backend=app.config['result_backend'])
+celery.conf.update(app.config)
+celery.conf.beat_schedule = {
+    'daily-reminder': {
+        'task': 'send_daily_reminders',
+        'schedule': crontab(hour=10, minute=0),  
+    },
+    'monthly-report': {
+        'task': 'send_monthly_report',
+        'schedule': crontab(day_of_month=1, hour=10, minute=0),
+    }
+}
+celery.conf.timezone = 'Asia/Kolkata'
 
 #Creating database
 class Base(DeclarativeBase):
@@ -24,6 +47,9 @@ class Base(DeclarativeBase):
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///quiz_master2.db'
 db = SQLAlchemy(model_class=Base)
 db.init_app(app)
+mail = Mail(app)
+login_manager=LoginManager()
+login_manager.init_app(app)
 
 #Creating Tables
 #1) User
@@ -35,6 +61,7 @@ class User(UserMixin,db.Model):
     FullName: Mapped[str] = mapped_column(String(500), nullable=False)
     Qualification: Mapped[str] = mapped_column(String(500), nullable=False)
     DOB: Mapped[datetime]=mapped_column(DateTime,nullable=False)
+    LastLogin: Mapped[date] = mapped_column(Date, nullable=True)
 
     #Relationships
     quizzes:Mapped[list["Quiz"]]=relationship("Quiz",back_populates="user")
@@ -141,6 +168,102 @@ def token_required(f):
             return {"message": "Token invalid or expired"}, 401
         return f(current_user, *args, **kwargs)
     return decorated
+
+@celery.task(name="send_daily_reminders")
+def send_daily_reminders():
+    from app import app, db, mail, User, Quiz
+    from flask_mail import Message
+    from datetime import date
+
+    try:
+        print("Task started: SENDING DAILY REMINDERS....")
+        with app.app_context():
+            print("Inside Flask app context")
+
+            users=list(db.session.execute(db.select(User)).scalars())
+            users=[i for i in users if i.Username!="admin@gmail.com"]
+            today=date.today()
+
+            for i in users:
+                print(f"Checking user: {i.Username}")
+                inactive = i.LastLogin != today if i.LastLogin else True
+
+                quiz=db.session.execute(db.select(Quiz).where(Quiz.Date_Of_Quiz==today)).scalar()
+
+                if inactive or quiz:
+                    msg=Message(
+                        subject="📢 Daily Reminder from Quiz Master",
+                        recipients=[i.Username],
+                        body=f"Hi {i.FullName},\nThere's a Quiz scheduled on Quiz Master for today.\nDon't miss it! Login and attempt it 😊.\n\nALL THE BEST 🎉"
+                    )
+                    print(f"Sending reminder to: {i.Username}")
+                    mail.send(msg)
+
+            print("Daily reminder task completed!")
+
+    except Exception as e:
+        print("EXCEPTION CAUGHT:",repr(e))
+        import traceback
+        traceback.print_exc()
+        raise e
+
+
+@celery.task(name="send_monthly_report")
+def send_monthly_report():
+    from app import app, db, mail, User, Scores, Quiz
+    from flask_mail import Message
+    from datetime import datetime, timedelta
+
+    try:
+        print("Task started: SENDING MONTHLY REPORT!")
+        with app.app_context():
+            print("Inside Flask app context")
+
+            today=datetime.now(timezone.utc)
+            start_of_month=datetime(today.year,today.month,1)
+            prev_month=start_of_month-timedelta(days=1)
+            start_last_month=datetime(prev_month.year,prev_month.month,1)
+            end_last_month = datetime(today.year, today.month,1)
+            month_year=start_last_month.strftime("%B %Y")
+
+            users=list(db.session.execute(db.select(User)).scalars())
+            users=[i for i in users if i.Username!="admin@gmail.com"]
+
+            for i in users:
+                scores=list(db.session.execute(db.select(Scores).where(and_(Scores.user_id==i.id,Scores.Time_Stamp_Of_Attempt>=start_last_month,Scores.Time_Stamp_Of_Attempt<end_last_month))).scalars())
+                total=len(scores)
+                avg_score=round(sum(s.Total_Scored for s in scores) / total, 2) if total > 0 else 0
+                highest = max((s.Total_Scored for s in scores), default=0)
+                print(f"{i.FullName} => {total} quizzes found")
+                for s in scores:
+                    print(f" - Quiz ID: {s.quiz_id}, Score: {s.Total_Scored}, Time: {s.Time_Stamp_Of_Attempt}")
+                data = []
+                for x in scores:
+                    quiz=db.session.execute(db.select(Quiz).where(Quiz.id==x.quiz_id)).scalar()
+                    data.append({
+                        'quiz_title': quiz.Title if quiz else 'Unknown Quiz',
+                        'score': x.Total_Scored
+                   })
+
+                html_body=render_template("monthly_report.html",name=i.FullName,total=total,average=avg_score,highest=highest,scores=data,now=datetime.now,month_year=month_year)
+
+                msg=Message(
+                    subject="📊 Your Monthly Performance Report from Quiz Master",
+                    recipients=[i.Username],
+                    html=html_body
+                )
+                print(f"Sending monthly report to: {i.Username}")
+                mail.send(msg)
+
+    except Exception as e:
+        print("EXCEPTION CAUGHT:", repr(e))
+        import traceback
+        traceback.print_exc()
+        raise e
+
+
+
+
 #Flask API Routes
 
 #1)subjects
@@ -264,11 +387,17 @@ def flaskapi_deletequiz(current_user,quiz_id):
     if current_user.Username != "admin@gmail.com":
         return {"message": "Unauthorized"}, 403
     quiz=db.session.execute(db.select(Quiz).where(Quiz.id==quiz_id)).scalar()
-    db.session.delete(quiz)
-    db.session.commit()
+    scores=list(db.session.execute(db.select(Scores).where(Scores.quiz_id==quiz.id)).scalars())
+    for i in scores:
+        if(i.quiz_id==quiz.id):
+            message="This quiz has already been attempted by users and cannot be deleted."
+        else:
+            
+            db.session.delete(quiz)
+            db.session.commit()
+            message="Quiz deleted"
     
-    
-    return {'message':"Quiz deleted"},200
+    return {'message':message},200
 
 #4)Questions
 
@@ -522,7 +651,17 @@ def flaskapi_search(current_user):
     
 
 
+@app.route("/flaskapi/run-daily",methods=['POST'])
+def run_daily():
+    
+    send_daily_reminders.delay()
+    return jsonify({"message": "Daily reminders sent successfully!"}),200
 
+@app.route("/flaskapi/run-monthly",methods=['POST'])
+def run_monthly():
+    
+    send_monthly_report.delay()
+    return jsonify({"message": "Monthly reports sent successfully!"}),200
 
 
 
@@ -553,6 +692,8 @@ def flaskapi_login():
 
         logged_user=result
         if check_password_hash(logged_user.Password,password):
+            logged_user.LastLogin = date.today()
+            db.session.commit()
             token=jwt.encode({"user_id": logged_user.id,"exp": datetime.now(timezone.utc) + timedelta(hours=1) + timedelta(hours=1)}, app.config["SECRET_KEY"], algorithm="HS256")
             return {"token": token, "role": "admin" if logged_user.Username=="admin@gmail.com" else "user","message":"Login Successfull"}, 200
         else:

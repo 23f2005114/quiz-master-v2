@@ -24,3 +24,7 @@ Thumbs.db
 # Other IDEs
 .idea/
 coverage/
+
+# elery beat schedule files
+celerybeat-schedule*
+

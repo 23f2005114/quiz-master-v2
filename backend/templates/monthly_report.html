@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>Monthly Performance Report</title>
+  <style>
+    body {
+      font-family: 'Nexa', sans-serif;
+      background-color: lightsteelblue;
+      padding: 20px;
+      color: black;
+    }
+    .container {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      max-width: 600px;
+      margin: auto;
+      box-shadow: 0 0 10px rgba(0,0,0,0.1);
+    }
+    h2 {
+      color: blueviolet;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 15px;
+    }
+    th, td {
+      padding: 10px;
+      border-bottom: 1px solid #ddd;
+      text-align: left;
+    }
+    th {
+      background-color: #f0f0f0;
+    }
+    .summary {
+      margin-top: 20px;
+    }
+    .footer {
+      margin-top: 30px;
+      font-size: 0.9em;
+      color: #777;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Hello {{ name }},</h2>
+    <p>Here’s your performance summary for <strong>{{ month_year }}</strong>:</p>
+    {% if total > 0 %}
+    <div class="summary">
+      <p><strong>Total Quizzes Taken:</strong> {{ total }}</p>
+      <p><strong>Average Score:</strong> {{ average }}</p>
+      <p><strong>Highest Score:</strong> {{ highest }}</p>
+    </div>
+
+    <h3>Quiz-wise Breakdown</h3>
+    <table>
+      <tr>
+        <th>Quiz Title</th>
+        <th>Score</th>
+      </tr>
+      {% for item in scores %}
+      <tr>
+        <td>{{ item.quiz_title }}</td>
+        <td>{{ item.score }}</td>
+      </tr>
+      {% endfor %}
+    {% else %}
+    <p>You didn’t attempt any quizzes in <strong>{{ month_year }}</strong>.</p>
+    {% endif %}
+    </table>
+
+    <div class="footer">
+      <p>This is an automated email sent by Quiz Master to help you track your progress. Please don't reply to this email. Keep up the great work!</p>
+      <p style="text-align: center;">Master the Quiz, Master the Game!</p>
+    </div>
+  </div>
+</body>
+</html>
