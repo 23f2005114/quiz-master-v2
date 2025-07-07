@@ -12,12 +12,12 @@ import AddQuiz from '@/components/AddQuiz.vue'
 import EditQuestion from '@/components/EditQuestion.vue'
 import AdminQuiz from '@/components/AdminQuiz.vue'
 import UsersList from '@/components/UsersList.vue'
-import AdminSummary from '@/components/AdminSummary.vue'
 import StartQuiz from '@/components/StartQuiz.vue'
 import UserReview from '@/components/UserReview.vue'
 import UserScores from '@/components/UserScores.vue'
 import SearchResults from '@/components/SearchResults.vue'
 import AdminTasks from '@/components/AdminTasks.vue'
+import UserSummary from '@/components/UserSummary.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -35,7 +35,7 @@ const router = createRouter({
     
     {path:'/admin/users',component:UsersList,name:'admin-users',meta:{requiresAuth: true,role: 'admin'}},
 
-   {path:'/admin/summary',component:AdminSummary,name:'admin-summary',meta:{requiresAuth: true,role: 'admin'}},
+   
 
    {path:'/admin/tasks',component:AdminTasks,name:'admin-tasks',meta:{requiresAuth: true,role: 'admin'}},
 
@@ -45,6 +45,7 @@ const router = createRouter({
     {path:'/admin/quiz/edit-question/:questionId',name:'edit-question',component:EditQuestion,meta:{requiresAuth: true,role: 'admin'}},
 
     {path:'/user',component:UserDashboard,name:'user',meta:{requiresAuth: true, role: 'user'}},
+    {path:'/user/summary',component:UserSummary,name:'user-summary',meta:{requiresAuth: true,role: 'user'}},
     {path:'/user/attempt-quiz/:quizId',component:StartQuiz,name:'user-attempt-quiz',meta:{requiresAuth: true, role: 'user'}},
     {path:'/user/scores',component:UserScores,name:'user-scores',meta:{requiresAuth: true, role: 'user'}},
     {path:'/user/review/:quizId',component:UserReview,name:'user-review',meta:{requiresAuth: true, role: 'user'}},

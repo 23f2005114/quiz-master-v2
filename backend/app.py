@@ -1,6 +1,12 @@
 from flask import Flask,request,jsonify,render_template
 from flask_cors import CORS
 import jwt
+import base64
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+import numpy as np
+import io
 from flask_bootstrap import Bootstrap
 from flask_login import UserMixin, login_user, LoginManager, current_user, logout_user, login_required
 from flask_sqlalchemy import SQLAlchemy
@@ -16,7 +22,7 @@ from flask_mail import Mail, Message
 
 app=Flask(__name__)
 CORS(app, supports_credentials=True)
-app.config['SECRET_KEY'] = 'Anushka_IITM'
+app.config['SECRET_KEY']='Anushka_IITM'
 bootstrap=Bootstrap(app)
 app.config['broker_url'] = 'redis://localhost:6379/0'
 app.config['result_backend'] = 'redis://localhost:6379/0'
@@ -261,7 +267,49 @@ def send_monthly_report():
         traceback.print_exc()
         raise e
 
+@celery.task(name="export_admin_csv")
+def export_admin_csv():
+    from app import db, User, Scores
+    import csv, os
+    from datetime import datetime
 
+    try:
+        with app.app_context():
+            file=f"admin_report_{datetime.now().strftime('%d-%b-%Y_%I-%M-%p')}.csv"
+            path=os.path.join("exports",file) 
+
+            with open(path, mode='w', newline='', encoding='utf-8') as f:
+                writer = csv.writer(f)
+                writer.writerow(["User ID", "Username","Full Name", "Quizzes Taken", "Average Score"])
+
+                users=list(db.session.execute(db.select(User)).scalars())
+                users=[i for i in users if i.Username!="admin@gmail.com"]
+
+                for i in users:
+                    scores=list(db.session.execute(db.select(Scores).where(Scores.user_id == i.id)).scalars())
+
+                    if len(scores):
+                        sum=0
+                        for x in scores:
+                            sum+=x.Total_Scored
+                        avg_score=(sum)/len(scores)
+                        quizzes_taken=len(scores)
+                    else:
+                        avg_score=0
+                        quizzes_taken=0
+
+                    writer.writerow([i.id,i.Username,i.FullName,quizzes_taken,round(avg_score,2)])
+
+            msg=Message(subject="Admin Quiz CSV Export",
+                recipients=["quizmaster.app.noreply@gmail.com"],
+                body="Hello Admin! The User CSV report is attached in this email.")
+            msg.attach(filename=file,content_type="text/csv",data=open(path,"rb").read())
+            
+            mail.send(msg)
+
+    except Exception as e:
+        print("EXCEPTION CAUGHT: ", e)
+        raise e
 
 
 #Flask API Routes
@@ -598,7 +646,7 @@ def flaskapi_getreview(current_user,quiz_id):
         result.append({"question_statement": i.Question_Statement,"options": [i.Option1, i.Option2, i.Option3, i.Option4],"correct_option": i.Correct_Option,})
 
 
-    return jsonify({"title": quiz.Title,"attempted_on": score.Time_Stamp_Of_Attempt.strftime("%Y:%m:%d"),"submit_time": score.Time_Stamp_Of_Attempt.strftime("%H:%M:%S"),"total_score": score.Total_Scored,"questions": result,"out_of":count}),200
+    return jsonify({"title": quiz.Title,"attempted_on": score.Time_Stamp_Of_Attempt.strftime("%Y-%m-%d"),"submit_time": score.Time_Stamp_Of_Attempt.strftime("%I:%M:%S %p"),"total_score": score.Total_Scored,"questions": result,"out_of":count}),200
 
 
 @app.route('/flaskapi/get-name',methods=['GET'])
@@ -648,22 +696,91 @@ def flaskapi_search(current_user):
             return {"message":"No Results Found!"},404
     else:
         return {"message":"Invalid Search Type"},404
-    
+
+@app.route('/flaskapi/user-summary',methods=['GET'])
+@token_required
+def flaskapi_summary(current_user):
+    user_id=current_user.id
+    if list(db.session.execute(db.select(Scores).where(Scores.user_id == user_id)).scalars())==[]:
+        return jsonify({"quiz_attempted": "NO"}), 200
+
+
+    query=(db.select(Subject.Name, func.count(Quiz.id)).join(Chapter, Subject.id == Chapter.subject_id).join(Quiz, Chapter.id == Quiz.chapter_id).join(Scores, Quiz.id == Scores.quiz_id).where(Scores.user_id == user_id).group_by(Subject.Name))
+    subject_data=db.session.execute(query).all()
+
+    subjects=[row[0] for row in subject_data]
+    quiz_counts = [row[1] for row in subject_data]
+
+
+    query=(db.select(func.strftime('%m', Quiz.Date_Of_Quiz), func.count(Quiz.id)).join(Scores, Quiz.id == Scores.quiz_id).where(Scores.user_id == user_id).group_by(func.strftime('%m', Quiz.Date_Of_Quiz)))
+
+    month_data = db.session.execute(query).all()
+
+    months=[row[0] for row in month_data]
+    month_counts=[row[1] for row in month_data]
+
+
+    subject_chart=generate_bar_chart(subjects, quiz_counts)
+    month_chart=generate_pie_chart(months, month_counts)
+
+    return jsonify({"quiz_attempted": "YES","bar_chart": subject_chart,"pie_chart": month_chart}), 200
+
+def generate_bar_chart(subjects, counts):
+
+    plt.figure(figsize=(4, 4))
+    plt.bar(subjects, counts, color=['blue', 'green', 'pink'])
+    plt.xlabel("Subjects")
+    plt.ylabel("No. of Quizzes")
+    plt.title("Subject-wise No. of Quizzes")
+
+    return save_plot_to_base64()
+
+
+def generate_pie_chart(labels, sizes):
+
+    plt.figure(figsize=(4, 4))
+    plt.pie(sizes, labels=labels, autopct='%1.0f%%', colors=['#FF9999', '#66B2FF', '#99FF99'])
+    plt.title("Month-wise No. of Quizzes Attempted")
+
+    return save_plot_to_base64()
+
+
+def save_plot_to_base64():
+
+    img = io.BytesIO()
+    plt.savefig(img, format='png')
+    plt.close()
+    img.seek(0)
+    return base64.b64encode(img.getvalue()).decode()
 
 
 @app.route("/flaskapi/run-daily",methods=['POST'])
-def run_daily():
+@token_required
+def flaskapi_rundaily(current_user):
+    if current_user.Username != "admin@gmail.com":
+        return {"message": "Unauthorized"}, 403
     
     send_daily_reminders.delay()
     return jsonify({"message": "Daily reminders sent successfully!"}),200
 
 @app.route("/flaskapi/run-monthly",methods=['POST'])
-def run_monthly():
+@token_required
+def flaskapi_runmonthly(current_user):
+    if current_user.Username != "admin@gmail.com":
+        return {"message": "Unauthorized"}, 403
     
     send_monthly_report.delay()
     return jsonify({"message": "Monthly reports sent successfully!"}),200
 
+@app.route("/flaskapi/admin-csv", methods=["POST"])
+@token_required
+def flaskapi_admincsv(current_user):
+    if current_user.Username != "admin@gmail.com":
+        return {"message": "Unauthorized"}, 403
+    
 
+    export_admin_csv.delay()
+    return jsonify({"message": "CSV sent to Admin Mailbox successfully!"}),200
 
 
 

@@ -94,9 +94,9 @@
        </div>
        
 
-        <button v-if="current !== 'subjects'" @click="goBack" class="btn btn-warning">⬅ Back</button>
+        <button v-if="current !== 'subjects'" @click="goBack" class="btn btn-info">Go Back</button>
 
-        <button @click="logOut">LogOut</button>
+       
     </div>
 </template>
 
@@ -199,11 +199,7 @@ export default {
                 quizDate.getDate() === today.getDate()
             );
 },
-        logOut() {
-            localStorage.removeItem("token");
-            localStorage.removeItem("role");
-            this.$router.push("/");
-        },
+        
         goBack() {
             if (this.current === 'quizzes') {
             this.current = 'chapters';

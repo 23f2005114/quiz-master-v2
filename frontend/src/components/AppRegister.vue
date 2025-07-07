@@ -1,9 +1,9 @@
 <template>
     <div>
-      <p v-if="isLoading">LOADING....</p>
+      
         
         <form @submit.prevent="submitRegisterForm">
-            <label>Username</label>
+            <label>Username (Email ID)</label>
             <input type="text" v-model="username">
 
             <label>Password</label>
@@ -19,8 +19,10 @@
             <input type="date" v-model="dob">
            
             <button>Register</button>
+            <br>
+            <div v-if="isLoading" class="spinner-border spinner-border-sm text-light me-2" role="status"></div>
         </form>
-        <p v-if="message">{{ message }}</p>
+        <p style="color: red;" v-if="message">{{ message }}</p>
     </div>
 </template>
 

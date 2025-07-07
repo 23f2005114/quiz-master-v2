@@ -1,15 +1,17 @@
 <template>
     <div>
-        <p v-if="isLoading">LOADING....</p>
+        
         
         <form @submit.prevent="submitLoginForm">
-            <label>Username</label>
+            <label>Username (Email ID)</label>
             <input type="text" v-model="username">
             <label>Password</label>
             <input type="password" v-model="password">
             <button>Login</button>
+            <br>
+            <div v-if="isLoading" class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
         </form>
-        <p v-if="message">{{ message }}</p>
+        <p style="color: red;" v-if="message">{{ message }}</p>
     </div>
 </template>
 

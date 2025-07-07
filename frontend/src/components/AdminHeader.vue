@@ -10,12 +10,12 @@
 
     <div class="collapse navbar-collapse justify-content-center" id="navbarSupportedContent">
       <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-        <li class="nav-item"><router-link :to="{name:'admin'}"><button class="nav-link active">Home</button></router-link></li>
+        <li class="nav-item"><router-link :to="{name:'admin'}"><a class="nav-link">Home</a></router-link></li>
         <li class="nav-item"><router-link :to="{name:'admin-quiz'}"><a class="nav-link">Quiz</a></router-link></li>
-        <li class="nav-item"><router-link :to="{name:'admin-summary'}"><a class="nav-link">Summary</a></router-link></li>
+       
         <li class="nav-item"><router-link :to="{name:'admin-tasks'}"><a class="nav-link">Tasks</a></router-link></li>
         <li class="nav-item"><router-link :to="{name:'admin-users'}"><a class="nav-link">Users</a></router-link></li>
-        <li class="nav-item"><a class="nav-link text-danger" @click="logOut">Logout</a></li>
+        <li class="nav-item"><button class="nav-link btn btn-danger" @click="logOut">Logout</button></li>
       </ul>
 
       <h1 class="navbar-text fw-bold ms-3" style="font-size: 24px; margin-left: 50px; margin-right:10px ">Welcome, Admin</h1>
@@ -84,4 +84,10 @@ select {
 select::invalid {
   color: #999999;
 }
+.nav-item a
+{
+  text-decoration: none;
+  color: inherit;
+}
+
 </style>
