@@ -1,3 +1,4 @@
+#Imports
 from flask import Flask,request,jsonify,render_template
 from flask_cors import CORS
 import jwt
@@ -18,8 +19,9 @@ from functools import wraps
 from celery import Celery
 from celery.schedules import crontab
 from flask_mail import Mail, Message
+from flask_caching import Cache
 
-
+#App configs
 app=Flask(__name__)
 CORS(app, supports_credentials=True)
 app.config['SECRET_KEY']='Anushka_IITM'
@@ -46,6 +48,9 @@ celery.conf.beat_schedule = {
     }
 }
 celery.conf.timezone = 'Asia/Kolkata'
+
+cache = Cache(config={'CACHE_TYPE': 'RedisCache', 'CACHE_REDIS_URL': 'redis://localhost:6379/0'})
+cache.init_app(app)
 
 #Creating database
 class Base(DeclarativeBase):
@@ -160,7 +165,7 @@ with app.app_context():
         print("Admin account created.")
 
 
-
+#Route protector
 def token_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
@@ -175,6 +180,8 @@ def token_required(f):
         return f(current_user, *args, **kwargs)
     return decorated
 
+#Celery Tasks
+#1) Send Reminders
 @celery.task(name="send_daily_reminders")
 def send_daily_reminders():
     from app import app, db, mail, User, Quiz
@@ -194,13 +201,21 @@ def send_daily_reminders():
                 print(f"Checking user: {i.Username}")
                 inactive = i.LastLogin != today if i.LastLogin else True
 
-                quiz=db.session.execute(db.select(Quiz).where(Quiz.Date_Of_Quiz==today)).scalar()
+                quizzes=list(db.session.execute(db.select(Quiz).where(func.date(Quiz.Date_Of_Quiz)==today)).scalars())
 
-                if inactive or quiz:
+                if inactive and quizzes:
+                    titles = "\n".join(q.Title for q in quizzes)
                     msg=Message(
                         subject="📢 Daily Reminder from Quiz Master",
                         recipients=[i.Username],
-                        body=f"Hi {i.FullName},\nThere's a Quiz scheduled on Quiz Master for today.\nDon't miss it! Login and attempt it 😊.\n\nALL THE BEST 🎉"
+                        body = (
+                            f"Hi {i.FullName},\n\n"
+                            f"Quizzes scheduled today on Quiz Master:\n"
+                            f"{titles}\n\n"
+                            f"Don't miss it! Login and attempt them 😊\n\n"
+                            f"All the best! 🎉\n"
+                            
+                        )
                     )
                     print(f"Sending reminder to: {i.Username}")
                     mail.send(msg)
@@ -213,7 +228,7 @@ def send_daily_reminders():
         traceback.print_exc()
         raise e
 
-
+#2) Send monthly Reports
 @celery.task(name="send_monthly_report")
 def send_monthly_report():
     from app import app, db, mail, User, Scores, Quiz
@@ -267,6 +282,7 @@ def send_monthly_report():
         traceback.print_exc()
         raise e
 
+#3)Send Admin CSV
 @celery.task(name="export_admin_csv")
 def export_admin_csv():
     from app import db, User, Scores
@@ -316,6 +332,7 @@ def export_admin_csv():
 
 #1)subjects
 
+@cache.cached(timeout=60)
 @app.route('/flaskapi/get-subjects-chapters',methods=['GET'])
 @token_required
 def flaskapi_getsubjects_chapters(current_user):
@@ -341,6 +358,7 @@ def flaskapi_addsubject(current_user):
     new_subject=Subject(Name=name,Description=description)
     db.session.add(new_subject)
     db.session.commit()
+    cache.delete_memoized(flaskapi_getsubjects)
     return {'message':"Subject created successfully"},201
 
 
@@ -351,7 +369,9 @@ def flaskapi_deletesubject(current_user,subject_id):
         return {"message": "Unauthorized"}, 403
     subject=db.session.execute(db.select(Subject).where(Subject.id==subject_id)).scalar()
     db.session.delete(subject)
+    
     db.session.commit()
+    cache.delete_memoized(flaskapi_getsubjects)
     
     
     return {'message':"Subject deleted"},200
@@ -368,6 +388,7 @@ def flaskapi_addchapter(current_user,subject_id):
     new_chapter=Chapter(Name=name,Description=description,subject_id=subject_id)
     db.session.add(new_chapter)
     db.session.commit()
+    cache.delete_memoized(flaskapi_getsubjects_chapters)
     return {'message':"Chapter created successfully"},201
 
 @app.route('/flaskapi/edit-chapter/<int:chapter_id>',methods=['PUT'])
@@ -384,6 +405,7 @@ def flaskapi_editchapter(current_user,chapter_id):
     chapter.Name=old_name if name == "" else name
     chapter.Description = old_description if description == "" else description
     db.session.commit()
+    cache.delete_memoized(flaskapi_getsubjects_chapters)
     
     
     return {'message':"Chapter updated"},200
@@ -396,9 +418,12 @@ def flaskapi_deletechapter(current_user,chapter_id):
     chapter=db.session.execute(db.select(Chapter).where(Chapter.id==chapter_id)).scalar()
     db.session.delete(chapter)
     db.session.commit()
+    cache.delete_memoized(flaskapi_getsubjects_chapters)
     return {'message':"Chapter deleted"},200
 
 #3)Quizzes
+
+@cache.cached(timeout=120)
 @app.route('/flaskapi/get-quizzes-questions',methods=['GET'])
 @token_required
 def flaskapi_getquizzes_questions(current_user):
@@ -427,6 +452,7 @@ def flaskapi_addquiz(current_user):
     new_quiz=Quiz(Title=title,Date_Of_Quiz=date_of_quiz,Time_Duration=time_duration,Remarks=remarks,chapter_id=chapter_id)
     db.session.add(new_quiz)
     db.session.commit()
+    cache.delete_memoized(flaskapi_getquizzes_questions)
     return {'message':"Quiz created successfully"},201
 
 @app.route('/flaskapi/delete-quiz/<int:quiz_id>',methods=['DELETE'])
@@ -445,6 +471,7 @@ def flaskapi_deletequiz(current_user,quiz_id):
             db.session.commit()
             message="Quiz deleted"
     
+    cache.delete_memoized(flaskapi_getquizzes_questions)
     return {'message':message},200
 
 #4)Questions
@@ -505,6 +532,7 @@ def flaskapi_deletequestion(current_user,question_id):
     return {'message':"Question deleted"},200
 
 #5)Users
+@cache.cached(timeout=60)
 @app.route('/flaskapi/get-users',methods=['GET'])
 @token_required
 def flaskapi_getusers(current_user):
@@ -521,6 +549,7 @@ def flaskapi_getusers(current_user):
 
 #6)Users
 
+@cache.cached(timeout=60)
 @app.route('/flaskapi/get-subjects',methods=['GET'])
 @token_required
 def flaskapi_getsubjects(current_user):
@@ -697,6 +726,7 @@ def flaskapi_search(current_user):
     else:
         return {"message":"Invalid Search Type"},404
 
+@cache.cached(timeout=60, key_prefix=lambda: f"user_summary_{current_user.id}")
 @app.route('/flaskapi/user-summary',methods=['GET'])
 @token_required
 def flaskapi_summary(current_user):
@@ -753,7 +783,7 @@ def save_plot_to_base64():
     img.seek(0)
     return base64.b64encode(img.getvalue()).decode()
 
-
+#7)Celery  API Routes
 @app.route("/flaskapi/run-daily",methods=['POST'])
 @token_required
 def flaskapi_rundaily(current_user):
@@ -783,19 +813,7 @@ def flaskapi_admincsv(current_user):
     return jsonify({"message": "CSV sent to Admin Mailbox successfully!"}),200
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
+#8) Login and Register
 @app.route('/flaskapi/login',methods=['POST'])
 def flaskapi_login():
     data=request.get_json()
@@ -844,31 +862,9 @@ def flaskapi_register():
         new_user = User(Username=username,Password=hashed_password, FullName=full_name,Qualification=qualification,DOB=datetime.strptime(dob, "%Y-%m-%d"))
         db.session.add(new_user)
         db.session.commit()
+        cache.delete_memoized(flaskapi_getusers)
 
         return {"message": "Registration successful, Please Login"}, 200
-
-
-
-    
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 if __name__=="__main__":
