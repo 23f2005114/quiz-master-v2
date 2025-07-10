@@ -1,26 +1,27 @@
 <template>
-    <div>
+    <div class="form">
+        <div class="container form-card">
     <h1>New Question</h1>
 
     <form @submit.prevent="addQuestion">
-        <p v-if="isLoading">LOADING.....</p>
+       
 
-        <label>Question Statment</label>
-        <input type="text" v-model="question_statement">
+        <label class="form-label">Question Statement</label>
+        <input class="form-control"  type="text" v-model="question_statement">
 
-        <label>Option 1</label>
-        <input type="text" v-model="option1">
+        <label class="form-label">Option 1</label>
+        <input class="form-control" type="text" v-model="option1">
 
-        <label>Option 2</label>
-        <input type="text" v-model="option2">
+        <label class="form-label">Option 2</label>
+        <input class="form-control" type="text" v-model="option2">
 
-        <label>Option 3</label>
-        <input type="text" v-model="option3">
+        <label class="form-label">Option 3</label>
+        <input class="form-control" type="text" v-model="option3">
         
-        <label>Option 4</label>
-        <input type="text" v-model="option4">
+        <label class="form-label">Option 4</label>
+        <input class="form-control" type="text" v-model="option4">
 
-        <label>Correct Option</label>
+        <label class="form-label">Correct Option</label>
         <select class="form-select custom-input" v-model="correct_option" required>
         <option value="1">Option 1</option>
         <option value="2">Option 2</option>
@@ -28,8 +29,17 @@
         <option value="4">Option 4</option>
         </select>
 
-        <button>Add</button>
+        <button  :disabled="isLoading" class="btn btn-primary">
+                <span v-if="isLoading">
+                   <div class="spinner-border spinner-border-sm text-light me-2" role="status"></div>
+                   Loading
+                </span>
+               <span v-else>
+                   Add
+                </span>
+            </button>
     </form>
+    </div>
     </div>
 </template>
 
@@ -50,6 +60,7 @@ export default{
     },
     methods:{
         addQuestion(){
+            this.isLoading=true
             fetch(`http://localhost:5000/flaskapi/add-question/${this.quiz_id}`,{
                 method:'POST',
                 headers:{
@@ -86,3 +97,59 @@ export default{
 }
 
 </script>
+
+<style scoped>
+.form {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  
+  padding: 20px;
+}
+
+.form-card {
+  background: white;
+  padding: 30px;
+  border-radius: 12px;
+  box-shadow: 0px 5px 15px rgba(0, 0, 0, 0.2);
+  width: 100%;
+  max-width: 600px;
+  border: 3px solid #81BFDA;
+}
+
+h1 {
+  font-size: 2.5rem;
+  
+
+  text-align: center;
+  font-weight: bold;
+  margin-bottom: 30px;
+}
+button {
+  width: 100%;
+  padding: 10px;
+  margin-top: 10px;
+  font-size: 1rem;
+  transition: transform 0.3s ease-in-out;
+}
+
+button:hover {
+  transform: scale(1.05);
+}
+input {
+    border: 1px solid black;
+    border-radius: 5px;
+    padding: 8px;
+    font-size: 1rem;
+    margin-bottom: 10px;
+    
+}
+.custom-input{
+    border: 1px solid black;
+    border-radius: 5px;
+    padding: 8px;
+    font-size: 1rem;
+    margin-bottom: 10px;
+}
+</style>

@@ -127,3 +127,42 @@ export default{
     }
 }
 </script>
+
+<style scoped>
+h2 {
+  
+  font-weight: 700;
+  text-align: center;
+  margin-top: 20px;
+}
+
+p {
+ 
+  font-size: 1rem;
+  color: #444;
+}
+
+ul {
+  background-color: #f5fbff;
+  border: 1px solid #cde0ec;
+  border-radius: 12px;
+  padding: 25px;
+  margin: 20px auto;
+  max-width: 700px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+}
+
+ul li {
+  margin-bottom: 25px;
+}
+
+button {
+  margin-left: 10px;
+  min-width: 140px;
+   transition: transform 0.3s ease-in-out;
+}
+button:hover {
+  transform: scale(1.05);
+}
+
+</style>

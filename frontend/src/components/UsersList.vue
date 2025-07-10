@@ -2,7 +2,8 @@
     <div>
         <AdminHeader/>
         <div class="container">
-    <h1 style="text-align:center">Users Currently Registered on Quiz Master</h1>
+          <br>
+    <h1 style="text-align:center; font-weight: 600;">Users Currently Registered on Quiz Master</h1>
     <br>
     <table class="table table-striped table-bordered border-primary">
 
@@ -13,7 +14,8 @@
       <th scope="col">Username</th>
       <th scope="col">Full Name</th>
       <th scope="col">Qualification</th>
-      <th scope="col">Date of Birth (YYY-MM-DD)</th>
+      <th scope="col">Date of Birth</th>
+      <th scope="col">Last Login</th>
 
 
     </tr>
@@ -29,6 +31,7 @@
         <td >{{user.full_name}}</td>
         <td>{{user.qualification}}</td>
         <td >{{user.dob}}</td>
+        <td >{{user.last_login}}</td>
 
     </tr>
 
@@ -72,3 +75,9 @@ export default{
     }
 }
 </script>
+
+<style scoped>
+th{
+  text-align: center;
+}
+</style>

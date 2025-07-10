@@ -1,7 +1,7 @@
 <template>
     <div>
     
-      
+      <br>
 <div class="search" v-if="found">
     <h2 style="text-align:center">Search Results for "{{ query }}"</h2>
 
@@ -114,6 +114,27 @@ export default{
 <style scoped>
 ul{
     list-style: none;
+}
+.search{
+ max-width: 900px;
+ max-height:800px;
+ margin: auto;
+ background: #C5BAFF;
+ padding: 20px;
+border-radius: 8px;
+box-shadow: 0px 0px 10px rgba(0, 0, 0, 0.1);
+font-size:20px;
+}
+button {
+  
+  padding: 10px;
+  margin-top: 10px;
+  font-size: 1rem;
+  transition: transform 0.3s ease-in-out;
+}
+
+button:hover {
+  transform: scale(1.05);
 }
 
 </style>

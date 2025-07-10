@@ -1,9 +1,10 @@
 <template>
+      <UserHeader/>
     <div>
-        <UserHeader/>
+      <br>
 <div v-if="data">
 
- <h2 v-if="data.quiz_attempted==='NO'" style="text-align:center">No quizzes attempted!! Cannot show summary charts</h2>
+ <p v-if="data.quiz_attempted==='NO'" style="text-align:center;color: red;">No quizzes attempted!! Cannot show summary charts</p>
 
 <br>
 <div v-if="data.quiz_attempted==='YES'">

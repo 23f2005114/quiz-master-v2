@@ -1,15 +1,25 @@
 <template>
-    <div>
+    <div class="form">
+    
+    <div class="container form-card">
     <h1>New Subject</h1>
-
     <form @submit.prevent="addSubject">
-        <p v-if="isLoading">LOADING.....</p>
-        <label>Subject Name</label>
-        <input type="text" v-model="name">
-        <label>Subject Description</label>
-        <input type="text" v-model="description">
-        <button>Add</button>
+       
+        <label class="form-label">Subject Name</label>
+        <input class="form-control" type="text" v-model="name">
+        <label class="form-label">Subject Description</label>
+        <input  class="form-control" type="text" v-model="description">
+        <button  :disabled="isLoading" class="btn btn-primary">
+                <span v-if="isLoading">
+                   <div class="spinner-border spinner-border-sm text-light me-2" role="status"></div>
+                   Loading
+                </span>
+               <span v-else>
+                   Add
+                </span>
+            </button>
     </form>
+    </div>
     </div>
 </template>
 
@@ -25,6 +35,7 @@ export default{
     },
     methods:{
         addSubject(){
+            this.isLoading=true
             fetch('http://localhost:5000/flaskapi/add-subject',{
                 method:'POST',
                 headers:{
@@ -40,8 +51,8 @@ export default{
                 const data=await response.json();
                 if(response.ok){
                   
-                     this.$root.dialogBox(data.message);
-                   this.$router.push("/admin");
+               this.$root.dialogBox(data.message);
+            this.$router.push("/admin");
                    
                 }
                 else{
@@ -57,3 +68,53 @@ export default{
 }
 
 </script>
+
+<style scoped>
+.form {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  
+  padding: 20px;
+}
+
+.form-card {
+  background: white;
+  padding: 30px;
+  border-radius: 12px;
+  box-shadow: 0px 5px 15px rgba(0, 0, 0, 0.2);
+  width: 100%;
+  max-width: 600px;
+  border: 3px solid #81BFDA;
+}
+
+h1 {
+  font-size: 2.5rem;
+  
+
+  text-align: center;
+  font-weight: bold;
+  margin-bottom: 30px;
+}
+button {
+  width: 100%;
+  padding: 10px;
+  margin-top: 10px;
+  font-size: 1rem;
+  transition: transform 0.3s ease-in-out;
+}
+
+button:hover {
+  transform: scale(1.05);
+}
+input {
+    border: 1px solid black;
+    border-radius: 5px;
+    padding: 8px;
+    font-size: 1rem;
+    margin-bottom: 10px;
+    
+}
+
+</style>

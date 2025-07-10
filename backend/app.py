@@ -72,7 +72,7 @@ class User(UserMixin,db.Model):
     FullName: Mapped[str] = mapped_column(String(500), nullable=False)
     Qualification: Mapped[str] = mapped_column(String(500), nullable=False)
     DOB: Mapped[datetime]=mapped_column(DateTime,nullable=False)
-    LastLogin: Mapped[date] = mapped_column(Date, nullable=True)
+    LastLogin: Mapped[datetime] = mapped_column(DateTime, nullable=True)
 
     #Relationships
     quizzes:Mapped[list["Quiz"]]=relationship("Quiz",back_populates="user")
@@ -199,7 +199,7 @@ def send_daily_reminders():
 
             for i in users:
                 print(f"Checking user: {i.Username}")
-                inactive = i.LastLogin != today if i.LastLogin else True
+                inactive = i.LastLogin.date() != today if i.LastLogin else True
 
                 quizzes=list(db.session.execute(db.select(Quiz).where(func.date(Quiz.Date_Of_Quiz)==today)).scalars())
 
@@ -355,6 +355,8 @@ def flaskapi_addsubject(current_user):
     data=request.get_json()
     name=data.get('name')
     description=data.get('description')
+    if not name or not description:
+        return {"message": "Both name and description are required"}, 400
     new_subject=Subject(Name=name,Description=description)
     db.session.add(new_subject)
     db.session.commit()
@@ -385,6 +387,8 @@ def flaskapi_addchapter(current_user,subject_id):
     data=request.get_json()
     name=data.get('name')
     description=data.get('description')
+    if not name or not description:
+        return {"message": "Both name and description are required"}, 400
     new_chapter=Chapter(Name=name,Description=description,subject_id=subject_id)
     db.session.add(new_chapter)
     db.session.commit()
@@ -433,8 +437,8 @@ def flaskapi_getquizzes_questions(current_user):
     result=[]
     for i in quizzes:
         questions=list(db.session.execute(db.select(Questions).where(Questions.quiz_id==i.id)).scalars())
-        ques=[{"id": x.id,"question_statement": x.Question_Statement,"option1": x.Option1,"option2": x.Option2,"option3": x.Option3,"option4": x.Option4,"correct_option": x.Correct_Option} for x in questions]
-        result.append({"id":i.id,"title":i.Title,"date_of_quiz": i.Date_Of_Quiz.strftime("%Y-%m-%d"),"time_duration": i.Time_Duration.strftime("%H:%M"),"remarks": i.Remarks,"questions":ques,"chapter_id":i.chapter_id})
+        ques=[{"id": x.id,"question_statement": x.Question_Statement,"option1": x.Option1,"option2": x.Option2,"option3": x.Option3,"option4": x.Option4,"correct_option":f"Option {x.Correct_Option}" if x.Correct_Option in [1, 2, 3, 4] else "Not specified"} for x in questions]
+        result.append({"id":i.id,"title":i.Title,"date_of_quiz": i.Date_Of_Quiz.strftime("%d-%m-%Y"),"time_duration": i.Time_Duration.strftime("%H:%M"),"remarks": i.Remarks,"questions":ques,"chapter_id":i.chapter_id})
 
     return jsonify(result),200
 
@@ -445,10 +449,14 @@ def flaskapi_addquiz(current_user):
         return {"message": "Unauthorized"}, 403
     data=request.get_json()
     title=data.get('title')
-    date_of_quiz=datetime.strptime(data.get("date_of_quiz"), "%Y-%m-%d")
-    time_duration=datetime.strptime(data.get("time_duration"), "%H:%M").time()
     remarks=data.get('remarks')
     chapter_id=data.get('chapter_id')
+    if not all([title, data.get("date_of_quiz"),data.get("time_duration"), remarks, chapter_id]):
+        return {"message": "All fields are required"}, 400
+    date_of_quiz=datetime.strptime(data.get("date_of_quiz"), "%Y-%m-%d")
+    time_duration=datetime.strptime(data.get("time_duration"), "%H:%M").time()
+    
+    
     new_quiz=Quiz(Title=title,Date_Of_Quiz=date_of_quiz,Time_Duration=time_duration,Remarks=remarks,chapter_id=chapter_id)
     db.session.add(new_quiz)
     db.session.commit()
@@ -462,17 +470,18 @@ def flaskapi_deletequiz(current_user,quiz_id):
         return {"message": "Unauthorized"}, 403
     quiz=db.session.execute(db.select(Quiz).where(Quiz.id==quiz_id)).scalar()
     scores=list(db.session.execute(db.select(Scores).where(Scores.quiz_id==quiz.id)).scalars())
-    for i in scores:
-        if(i.quiz_id==quiz.id):
-            message="This quiz has already been attempted by users and cannot be deleted."
-        else:
+   
+    
+    if(scores):
+           return{ "message":"This quiz has already been attempted by users and cannot be deleted or edited along with its questions"}
+   
             
-            db.session.delete(quiz)
-            db.session.commit()
-            message="Quiz deleted"
+    db.session.delete(quiz)
+    db.session.commit()
+    
     
     cache.delete_memoized(flaskapi_getquizzes_questions)
-    return {'message':message},200
+    return {'message':"Quiz Deleted!"},200
 
 #4)Questions
 
@@ -487,10 +496,11 @@ def flaskapi_addquestion(current_user,quiz_id):
     option2=data.get('option2')
     option3=data.get('option3')
     option4=data.get('option4')
-    correct_option=data.get('correct_option')
+    correct_option=int(data.get('correct_option', 1)) 
     new_question=Questions(Question_Statement=question_statement,Option1=option1,Option2=option2,Option3=option3,Option4=option4,Correct_Option=correct_option,quiz_id=quiz_id)   
     db.session.add(new_question)
     db.session.commit()
+    cache.delete_memoized(flaskapi_getquizzes_questions)
     return {'message':"Question created successfully"},201
 
 @app.route('/flaskapi/edit-question/<int:question_id>',methods=['PUT'])
@@ -504,21 +514,23 @@ def flaskapi_editquestion(current_user,question_id):
     option2=data.get('option2')
     option3=data.get('option3')
     option4=data.get('option4')
-    correct_option=data.get('correct_option')
+    correct_option = int(data.get('correct_option', 0))
     question=db.session.execute(db.select(Questions).where(Questions.id==question_id)).scalar()
     old_question_statement=question.Question_Statement
     old_option1=question.Option1
     old_option2=question.Option2
     old_option3=question.Option3
     old_option4 = question.Option4
-    old_correct_option = question.Correct_Option
+    
     question.Question_Statement=old_question_statement if question_statement == "" else question_statement
     question.Option1 = old_option1 if option1 == "" else option1
     question.Option2 = old_option2 if option2 == "" else option2
     question.Option3 = old_option3 if option3 == "" else option3
     question.Option4 = old_option4 if option4 == "" else option4
-    question.Option4 = old_correct_option if correct_option == 0 else correct_option
+    if correct_option and correct_option in [1, 2, 3, 4]:
+       question.Correct_Option = correct_option
     db.session.commit()
+    cache.delete_memoized(flaskapi_getquizzes_questions)
     return {'message':"Question updated"},200
 
 @app.route('/flaskapi/delete-question/<int:question_id>',methods=['DELETE'])
@@ -543,11 +555,11 @@ def flaskapi_getusers(current_user):
     for i in users:
         if(i.id!=1):
 
-           result.append({"id":i.id,"username":i.Username,"full_name": i.FullName,"qualification":i.Qualification,"dob":i.DOB.strftime("%Y-%m-%d")})
+           result.append({"id":i.id,"username":i.Username,"full_name": i.FullName,"qualification":i.Qualification,"dob":i.DOB.strftime("%d-%m-%Y"),"last_login":i.LastLogin.strftime("%d-%m-%Y at %I:%M:%S %p") if i.LastLogin else "Not logged in yet"})
 
     return jsonify(result),200
 
-#6)Users
+
 
 @cache.cached(timeout=60)
 @app.route('/flaskapi/get-subjects',methods=['GET'])
@@ -659,7 +671,7 @@ def flaskapi_getscores(current_user):
         
         questions=len(list(db.session.execute(db.select(Questions).where(Questions.quiz_id==i.quiz_id)).scalars()))
         
-        result.append({"id": i.id,"quiz_id":i.quiz_id,"title": quiz.Title,"date_of_quiz": quiz.Date_Of_Quiz.strftime("%Y-%m-%d"),"total_score":i.Total_Scored,"out_of":questions})
+        result.append({"id": i.id,"quiz_id":i.quiz_id,"title": quiz.Title,"date_of_quiz": quiz.Date_Of_Quiz.strftime("%d-%m-%Y"),"total_score":i.Total_Scored,"out_of":questions})
 
     return jsonify(result),200
 
@@ -783,7 +795,7 @@ def save_plot_to_base64():
     img.seek(0)
     return base64.b64encode(img.getvalue()).decode()
 
-#7)Celery  API Routes
+#6)Celery  API Routes
 @app.route("/flaskapi/run-daily",methods=['POST'])
 @token_required
 def flaskapi_rundaily(current_user):
@@ -813,12 +825,14 @@ def flaskapi_admincsv(current_user):
     return jsonify({"message": "CSV sent to Admin Mailbox successfully!"}),200
 
 
-#8) Login and Register
+#7) Login and Register
 @app.route('/flaskapi/login',methods=['POST'])
 def flaskapi_login():
     data=request.get_json()
     username=data.get('username')
     password=data.get('password')
+    if not username or not password:
+        return {"message": "Both Username and password is required."}, 400
 
     result=db.session.execute(db.select(User).where(User.Username==username))
     result=result.scalar()
@@ -827,8 +841,10 @@ def flaskapi_login():
 
         logged_user=result
         if check_password_hash(logged_user.Password,password):
-            logged_user.LastLogin = date.today()
+            logged_user.LastLogin=datetime.now()
             db.session.commit()
+            print(logged_user)
+            cache.delete_memoized(flaskapi_getusers)
             token=jwt.encode({"user_id": logged_user.id,"exp": datetime.now(timezone.utc) + timedelta(hours=1) + timedelta(hours=1)}, app.config["SECRET_KEY"], algorithm="HS256")
             return {"token": token, "role": "admin" if logged_user.Username=="admin@gmail.com" else "user","message":"Login Successfull"}, 200
         else:
@@ -847,7 +863,8 @@ def flaskapi_register():
     full_name=data.get("fullName")
     qualification=data.get("qualification")
     dob=data.get("dob")
-
+    if not all([username, password, full_name, qualification, dob]):
+        return {"message": "All fields are required."}, 400
 
     result=db.session.execute(db.select(User).where(User.Username==username))
     

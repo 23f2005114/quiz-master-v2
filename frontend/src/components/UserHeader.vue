@@ -15,10 +15,10 @@
 
             <div class="collapse navbar-collapse" id="navbarSupportedContent">
             <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-                <li class="nav-item"><router-link :to="{name:'user'}"><a class="nav-link text-light ">Home</a></router-link></li>
-                <li class="nav-item"><router-link :to="{name:'user-scores'}"><a class="nav-link text-light">Scores</a></router-link></li>
-                <li class="nav-item"><router-link :to="{name:'user-summary'}"><a class="nav-link text-light">Summary</a></router-link></li>
-                <li class="nav-item"><button class="nav-link btn btn-danger text-light"  @click="logOut">Logout</button></li>
+                <li class="nav-item"><router-link class="nav-link text-light fw-bold" :to="{name:'user'}">Home</router-link></li>
+                <li class="nav-item"><router-link class="nav-link text-light fw-bold" :to="{name:'user-scores'}">Scores</router-link></li>
+                <li class="nav-item"><router-link class="nav-link text-light fw-bold" :to="{name:'user-summary'}">Summary</router-link></li>
+                <li class="nav-item"><button class="nav-link btn btn-danger text-light fw-bold"  @click="logOut">Logout</button></li>
             </ul>
 
 
@@ -89,7 +89,7 @@ export default{
 }
 </script>
 
-<style>
+<style scoped>
 select {
   color: #000000;
 }
@@ -97,9 +97,10 @@ select {
 select::invalid {
   color: #999999;
 }
-.nav-item a
-{
-  text-decoration: none;
-  color: inherit;
+
+.router-link-exact-active.nav-link {
+  color: #00d1b2 !important;  
+  font-weight: 700;
+  border-bottom: 2px solid #00d1b2;
 }
 </style>

@@ -1,6 +1,7 @@
 <template>
+   <UserHeader/>
     <div>
-    <UserHeader/>
+   <br>
         <div class="score" v-if="scores.length>0">
     <h1 style="text-align:center">Quiz Attempts</h1>
     <div class="container">

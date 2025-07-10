@@ -1,41 +1,42 @@
 <template>
-    <div>
-        <UserHeader/>
-
+    <UserHeader/>
+    
+    <div class="user">
+        
         <h1 style="text-align:center">{{ heading }}</h1>
-        <div v-if='subjects.length > 0'>
+        <div v-if='subjects.length > 0' class="elements">
 
             <ul>
-                <!-- {%for i in subjects%} -->
+              
                 <li v-for="subject in subjects" :key="subject.name">
                     <div>
                         <div>
-                            <h2><a @click.prevent="getChapters(subject.id)" href="#">{{ subject.name }}</a></h2>
+                            <h2><a @click.prevent="getChapters(subject.id)" href="#">{{ subject.name }} <span><p>{{ subject.description }}</p></span></a></h2>
                         </div>
 
-                        <p>{{ subject.description }}</p>
+                        
                     </div>
                 </li>
-                <!-- {%endfor%} -->
+               
             </ul>
         </div>
 
-        <!-- {%elif chapters%} -->
+       
         <div v-else-if="chapters.length > 0 " class="elements" >
 
             <ul>
-                <!-- {%for i in chapters%} -->
+               
                 <li v-for="chapter in chapters" :key="chapter.name">
                     <div>
-                        <h2><a @click.prevent="getQuizzes(chapter.id)" href="#">{{ chapter.name }}</a></h2>
-                        <p>{{ chapter.description }}</p>
+                        <h2><a @click.prevent="getQuizzes(chapter.id)" href="#">{{ chapter.name }} <span><p>{{ chapter.description }}</p></span></a></h2>
+                        
                     </div>
                 </li>
-                <!-- {%endfor%} -->
+              
             </ul>
         </div>
 
-        <!-- {%elif quizzes and questions%} -->
+       
         <div v-else-if="quizzes.length > 0 " class="quiz">
 
 
@@ -57,7 +58,7 @@
                     </thead>
                     <tbody>
 
-                        <!-- {% for i in range(0, quizzes|length) %} -->
+
 
 
                         <tr v-for="(quiz, index) in quizzes" :key="quiz.title">
@@ -79,7 +80,7 @@
 
 
 
-                        <!-- {%endfor%} -->
+                      
 
                     </tbody>
                 </table>
@@ -89,12 +90,12 @@
         
         <div v-else>
             <br>
-        <h2 style="text-align:center">{{message}}</h2>
+        <p style="text-align:center;color: red;">{{message}}</p>
        <br>
        </div>
        
 
-        <button v-if="current !== 'subjects'" @click="goBack" class="btn btn-info">Go Back</button>
+        <button v-if="current !== 'subjects'" @click="goBack" class="btn btn-primary">Go Back</button>
 
        
     </div>
@@ -239,5 +240,95 @@ ul {
 h2 a {
     text-decoration: none;
     color: #000;
+    font-weight: 300;
 }
+.user {
+    
+    background-color: #FBFBFB;
+    padding: 20px;
+}
+
+
+.elements {
+    text-align: center;
+    margin: 20px auto;
+    max-width: 800px;
+    background: white;
+    padding: 20px;
+    border-radius: 10px;
+    box-shadow: 0px 4px 10px rgba(0, 0, 0, 0.1);
+}
+
+
+.user h1 {
+    color: black;
+   font-weight: 500;
+    margin-bottom: 20px;
+}
+
+
+.elements ul {
+    list-style-type: none;
+    padding: 0;
+}
+
+.elements li {
+    background: #DCE8FF;
+    margin: 10px 0;
+    padding: 15px;
+    border-radius: 8px;
+    transition: transform 0.3s ease-in-out, background 0.3s ease-in-out;
+}
+
+.elements li:hover {
+    transform: scale(1.03);
+    background: #E6DFFF;
+}
+
+
+.elements h2 a {
+
+    color:black;
+    
+    font-weight:600;
+    font-size: 2rem;
+}
+
+
+
+.elements p {
+    color: black;
+    font-size: 1.5rem;
+    margin-top: 5px;
+}
+
+.quiz{
+   
+    background-color: white;
+    padding: 20px;
+    border-radius:10px;
+    
+    width:auto
+
+
+
+}
+span{
+    font-weight: 300;
+    font-family: 'Inter', sans-serif;
+}
+button {
+    width: auto;
+   
+    padding: 8px;
+    font-size: 1rem;
+    transition: transform 0.3s ease-in-out;
+
+}
+
+button:hover {
+   transform: scale(1.1);
+}
+
+ 
 </style>

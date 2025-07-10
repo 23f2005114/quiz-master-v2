@@ -5,12 +5,14 @@
     </div>
     <router-view/>
   </div>
- 
+  <AppFooter/>
 </template>
 <script>
+import AppFooter from './components/AppFooter.vue';
+
 /* global $ */
 export default{
-  
+  components:{AppFooter},
   methods:{
     dialogBox(msg) {
        $("<div></div>").html(`<p>${msg}</p>`).dialog({
@@ -29,11 +31,17 @@ export default{
 
 <style>
 #app {
-  font-family: Avenir, Helvetica, Arial, sans-serif;
+  font-family: 'Inter', sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-align: center;
-  color: #2c3e50;
+  
+
+
+}
+h1, h2, h3, h4, h5, h6 {
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 700;
 }
 
 

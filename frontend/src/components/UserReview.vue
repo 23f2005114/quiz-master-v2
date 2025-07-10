@@ -1,12 +1,13 @@
 <template>
     <div>
         <div class="review-container">
-    <h1>Review: {{title}}</h1>
+        <br>
+    <h2>Review: {{title}}</h2>
     <p><strong>Attempted On: </strong>{{attempted_on}}</p>
     <p><strong>Submit Time: </strong>{{submit_time}}</p>
     <p><strong>Score: </strong>{{total_score}}/{{ out_of }}</p>
     <hr>
-    <h2>Answer Key</h2>
+    <h3>Answer Key</h3>
     <div v-for="(question,index) in questions" :key="question.question_statement" class="question-box">
       <p><strong>Q{{index+1}}: </strong>{{question.question_statement}}</p>
       <ul style="list-style: none;">
@@ -64,11 +65,43 @@ export default{
 </script>
 
 <style scoped>
+.review-container {
+  max-width: 800px;
+  margin: 30px auto;
+  background-color: #ffffff;
+  padding: 30px;
+  border-radius: 10px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.05);
+  
+}
+.review-container h2 {
+  font-size: 2rem;
+  font-weight: 700;
+  color: #34495e;
+  margin-bottom: 20px;
+ 
+}
+
+
 .question-box {
-  background: #f8f9fa;
-  padding: 15px;
-  margin-bottom: 15px;
-  border-radius: 6px;
+  background: #f0f8ff;
+  padding: 20px;
+  margin-bottom: 20px;
+  border-radius: 8px;
+  border: 1px solid #d0e7ff;
+  width: auto;
+}
+button {
+    width: auto;
+   
+    padding: 8px;
+    font-size: 1rem;
+    transition: transform 0.3s ease-in-out;
+
+}
+
+button:hover {
+   transform: scale(1.1);
 }
 
 </style>
