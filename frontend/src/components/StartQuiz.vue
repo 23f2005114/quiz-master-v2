@@ -114,6 +114,7 @@ export default {
                 this.timer--;
                 if (this.timer <= 0) {
                     clearInterval(this.interval);
+                    this.submitQuiz();
                     
                 }
             }, 1000);

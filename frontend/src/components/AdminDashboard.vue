@@ -43,15 +43,15 @@
     </div>
     <router-link :to="{name:'add-subject'}" class="add-subject-btn"><button style="margin:20px" class="btn btn-dark fw-bold"> Subject +</button></router-link>
      </div>
-      <AppFooter/>
+      
 </template>
 
 <script>
 import AdminHeader from './AdminHeader.vue'
-import AppFooter from './AppFooter.vue';
+
 
 export default{
-  components:{AdminHeader,AppFooter},
+  components:{AdminHeader},
     data(){
       return{
         subjects:[],

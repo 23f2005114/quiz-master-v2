@@ -24,7 +24,7 @@
         <input class="form-control" type="text" v-model="option4">
 
         <label class="form-label">Correct Option</label>
-        <select class="form-select custom-input" v-model="correct_option" required>
+        <select class="form-select custom-input" v-model="correct_option">
          <option :value="null">No Change</option>  
         <option value="1">Option 1</option>
         <option value="2">Option 2</option>
@@ -117,7 +117,7 @@ export default{
   box-shadow: 0px 5px 15px rgba(0, 0, 0, 0.2);
   width: 100%;
   max-width: 600px;
-  border: 3px solid #81BFDA;
+  border: 3px solid #841a82;
 }
 
 h1 {

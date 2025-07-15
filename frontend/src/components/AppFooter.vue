@@ -10,10 +10,11 @@
 .footer {
   font-family: 'Libre Baskerville', serif;
   font-style: italic;
-  position: absolute;
-  
-  bottom: 0;
-  left: 0;
+   width: 100%;
+  margin-top: auto;
+  text-align: center;
+  background-color: #f8f9fa;
+  padding: 0.5rem;
 }
 
 </style>

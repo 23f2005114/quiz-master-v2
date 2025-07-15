@@ -1,7 +1,7 @@
 <template>
     <div>
         <AdminHeader/>
-        <div class="container">
+        <div class="container" v-if="this.isUsers">
           <br>
     <h1 style="text-align:center; font-weight: 600;">Users Currently Registered on Quiz Master</h1>
     <br>
@@ -42,6 +42,9 @@
   </tbody>
 </table>
 </div>
+<div v-else>
+<p style="color: red;">No registered users yet!</p>
+    </div>
     </div>
 </template>
 
@@ -51,7 +54,8 @@ export default{
     components:{AdminHeader},
     data(){
         return{
-            users:[]
+            users:[],
+            isUsers:false
         }
     },
     methods:{
@@ -65,6 +69,7 @@ export default{
                 }
              }).then((data)=>{
                 this.users=data;
+                this.isUsers=this.users.length>0 ? true:false;
              }).catch(error=>{
                 console.log(error)
              })

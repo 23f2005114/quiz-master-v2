@@ -361,6 +361,7 @@ def flaskapi_addsubject(current_user):
     db.session.add(new_subject)
     db.session.commit()
     cache.delete_memoized(flaskapi_getsubjects)
+    cache.delete_memoized(flaskapi_getsubjects_chapters)
     return {'message':"Subject created successfully"},201
 
 
@@ -373,6 +374,7 @@ def flaskapi_deletesubject(current_user,subject_id):
     db.session.delete(subject)
     
     db.session.commit()
+    cache.delete_memoized(flaskapi_getsubjects_chapters)
     cache.delete_memoized(flaskapi_getsubjects)
     
     
@@ -451,8 +453,12 @@ def flaskapi_addquiz(current_user):
     title=data.get('title')
     remarks=data.get('remarks')
     chapter_id=data.get('chapter_id')
+    chapter=db.session.execute(db.select(Chapter).where(Chapter.id==chapter_id)).scalar()
     if not all([title, data.get("date_of_quiz"),data.get("time_duration"), remarks, chapter_id]):
         return {"message": "All fields are required"}, 400
+    if not chapter:
+        return {"message": f"No chapter with ID {chapter_id}"}, 400
+    
     date_of_quiz=datetime.strptime(data.get("date_of_quiz"), "%Y-%m-%d")
     time_duration=datetime.strptime(data.get("time_duration"), "%H:%M").time()
     
@@ -473,7 +479,7 @@ def flaskapi_deletequiz(current_user,quiz_id):
    
     
     if(scores):
-           return{ "message":"This quiz has already been attempted by users and cannot be deleted or edited along with its questions"}
+           return{ "message":"This quiz has already been attempted by users and cannot be deleted!"}
    
             
     db.session.delete(quiz)
@@ -490,13 +496,20 @@ def flaskapi_deletequiz(current_user,quiz_id):
 def flaskapi_addquestion(current_user,quiz_id):
     if current_user.Username != "admin@gmail.com":
         return {"message": "Unauthorized"}, 403
+    scores=list(db.session.execute(db.select(Scores).where(Scores.quiz_id==quiz_id)).scalars())
+   
+    
+    if(scores):
+           return{ "message":"Quiz already attempted! Cannot add question"},400
     data=request.get_json()
     question_statement=data.get('question_statement')
     option1=data.get('option1')
     option2=data.get('option2')
     option3=data.get('option3')
     option4=data.get('option4')
-    correct_option=int(data.get('correct_option', 1)) 
+    correct_option=int(data.get('correct_option',1))
+    if not all([question_statement, option1,option2, option3,option4,correct_option]):
+        return {"message": "All fields are required"}, 400 
     new_question=Questions(Question_Statement=question_statement,Option1=option1,Option2=option2,Option3=option3,Option4=option4,Correct_Option=correct_option,quiz_id=quiz_id)   
     db.session.add(new_question)
     db.session.commit()
@@ -508,14 +521,24 @@ def flaskapi_addquestion(current_user,quiz_id):
 def flaskapi_editquestion(current_user,question_id):
     if current_user.Username != "admin@gmail.com":
         return {"message": "Unauthorized"}, 403
+    question=db.session.execute(db.select(Questions).where(Questions.id==question_id)).scalar()
+    scores=list(db.session.execute(db.select(Scores).where(Scores.quiz_id==question.quiz_id)).scalars())
+   
+    
+    if(scores):
+           return{ "message":"Quiz already attempted! Cannot edit question"},400
     data=request.get_json()
     question_statement=data.get('question_statement')
     option1=data.get('option1')
     option2=data.get('option2')
     option3=data.get('option3')
     option4=data.get('option4')
-    correct_option = int(data.get('correct_option', 0))
-    question=db.session.execute(db.select(Questions).where(Questions.id==question_id)).scalar()
+    correct_option_raw=data.get('correct_option')
+    try:
+        correct_option=int(correct_option_raw) if correct_option_raw is not None else None
+    except ValueError:
+        correct_option=None
+    
     old_question_statement=question.Question_Statement
     old_option1=question.Option1
     old_option2=question.Option2
@@ -527,7 +550,7 @@ def flaskapi_editquestion(current_user,question_id):
     question.Option2 = old_option2 if option2 == "" else option2
     question.Option3 = old_option3 if option3 == "" else option3
     question.Option4 = old_option4 if option4 == "" else option4
-    if correct_option and correct_option in [1, 2, 3, 4]:
+    if correct_option is not None and correct_option in [1, 2, 3, 4]:
        question.Correct_Option = correct_option
     db.session.commit()
     cache.delete_memoized(flaskapi_getquizzes_questions)
@@ -539,8 +562,14 @@ def flaskapi_deletequestion(current_user,question_id):
     if current_user.Username != "admin@gmail.com":
         return {"message": "Unauthorized"}, 403
     question=db.session.execute(db.select(Questions).where(Questions.id==question_id)).scalar()
+    scores=list(db.session.execute(db.select(Scores).where(Scores.quiz_id==question.quiz_id)).scalars())
+   
+    
+    if(scores):
+           return{ "message":"Quiz already attempted! Cannot delete question"},400
     db.session.delete(question)
     db.session.commit()
+    cache.delete_memoized(flaskapi_getquizzes_questions)
     return {'message':"Question deleted"},200
 
 #5)Users
@@ -687,7 +716,7 @@ def flaskapi_getreview(current_user,quiz_id):
         result.append({"question_statement": i.Question_Statement,"options": [i.Option1, i.Option2, i.Option3, i.Option4],"correct_option": i.Correct_Option,})
 
 
-    return jsonify({"title": quiz.Title,"attempted_on": score.Time_Stamp_Of_Attempt.strftime("%Y-%m-%d"),"submit_time": score.Time_Stamp_Of_Attempt.strftime("%I:%M:%S %p"),"total_score": score.Total_Scored,"questions": result,"out_of":count}),200
+    return jsonify({"title": quiz.Title,"attempted_on": score.Time_Stamp_Of_Attempt.strftime("%d-%m-%Y"),"submit_time": score.Time_Stamp_Of_Attempt.strftime("%I:%M:%S %p"),"total_score": score.Total_Scored,"questions": result,"out_of":count}),200
 
 
 @app.route('/flaskapi/get-name',methods=['GET'])
@@ -732,7 +761,7 @@ def flaskapi_search(current_user):
         results = db.session.execute(db.select(Questions).where(func.lower(Questions.Question_Statement)==query)).scalar()
         if(results):
 
-            return {"id":results.id,"question_statement": results.Question_Statement,"option1": results.Option1,"option2": results.Option2,"option3": results.Option3,"option4": results.Option4,"correct_option": results.Correct_Option}
+            return {"id":results.id,"question_statement": results.Question_Statement,"option1": results.Option1,"option2": results.Option2,"option3": results.Option3,"option4": results.Option4,"correct_option": "Option "+str(results.Correct_Option)}
         else:
             return {"message":"No Results Found!"},404
     else:

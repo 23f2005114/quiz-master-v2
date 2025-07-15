@@ -1,11 +1,15 @@
 <template>
-  <div>
+  <div class="layout-wrapper">
     <div title="Alert!" style="display: none;">
       <p>{{ dialogBox }}</p>
     </div>
-    <router-view/>
+    
+     <div class="content-wrapper">
+      <router-view />
+      <AppFooter/>
+    </div>
   </div>
-  <AppFooter/>
+  
 </template>
 <script>
 import AppFooter from './components/AppFooter.vue';
@@ -43,6 +47,16 @@ h1, h2, h3, h4, h5, h6 {
   font-family: 'Montserrat', sans-serif;
   font-weight: 700;
 }
+.layout-wrapper {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
 
-
+.content-wrapper {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
 </style>

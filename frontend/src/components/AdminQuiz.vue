@@ -91,6 +91,8 @@ export default{
             const data=await response.json()
             if(response.ok){
                  this.$root.dialogBox(data.message);
+            }else{
+              this.$root.dialogBox(data.message);
             }
           }).catch(error=>{
             console.log(error)

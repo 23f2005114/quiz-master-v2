@@ -115,7 +115,7 @@ export default{
   box-shadow: 0px 5px 15px rgba(0, 0, 0, 0.2);
   width: 100%;
   max-width: 600px;
-  border: 3px solid #81BFDA;
+  border: 3px solid #841a82;
 }
 
 h1 {
